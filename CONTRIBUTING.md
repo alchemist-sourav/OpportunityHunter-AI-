@@ -1,54 +1,47 @@
 # Contributing to OpportunityHunter AI
 
-Thanks for your interest in contributing! This project is in **Phase 1 (foundation)** —
-authentication and opportunity discovery are not yet implemented. Contributions that strengthen the
-foundation (tests, docs, accessibility, deployment automation) are especially welcome.
+Thanks for helping improve OpportunityHunter AI. The project includes a FastAPI API, Supabase authentication integration, encrypted per-user Firecrawl credentials, discovery and matching workflows, an application tracker, and a Next.js web client. Production readiness is still being validated; please keep documentation and claims aligned with behavior that has actually been tested.
 
-## Getting started
+## Development setup
 
-1. Fork and clone the repository.
-2. Set up the backend:
+Follow the root [README](README.md) for prerequisites, environment variables, and local setup.
 
-   ```bash
-   cd backend
-   python -m venv .venv
-   # Windows: .venv\Scripts\activate
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
+## Workflow
 
-3. Set up the frontend:
+1. Fork the repository and create a focused branch: `feat/<topic>`, `fix/<topic>`, or `docs/<topic>`.
+2. Keep changes scoped; avoid unrelated formatting or dependency upgrades.
+3. Add or update tests for behavior changes.
+4. Run backend tests: `cd backend && python -m pytest`.
+5. Run frontend checks: `cd frontend && npm ci && npm run typecheck && npm run build`.
+6. Update README or docs when setup, API behavior, security assumptions, or configuration changes.
+7. Open a pull request with the problem, implementation summary, risks, and exact verification commands/results.
 
-   ```bash
-   cd frontend
-   npm install
-   ```
+## Security requirements
 
-4. Copy `.env.example` to `.env` and fill in placeholders. Never commit real values.
+- Never commit `.env`, `.env.local`, access tokens, passwords, service-role keys, Firecrawl keys, or encryption keys.
+- Never expose server secrets through `NEXT_PUBLIC_*`, API responses, browser storage, or logs.
+- Preserve user-level ownership checks on every private resource.
+- Treat crawled web content as untrusted input. Maintain domain validation and SSRF protections.
+- Do not weaken JWT signature, issuer, audience, expiry, or role validation.
+- Do not rotate the credential encryption key without a data migration plan.
 
-## Development workflow
+## Code conventions
 
-- Backend tests: `cd backend && python -m pytest`
-- Frontend checks: `cd frontend && npm run typecheck && npm run build`
-- The backend must start without `DATABASE_URL` or `FIRECRAWL_API_KEY` set. Keep it that way.
-- Keep secrets server-side. Never add credentials to frontend code, `NEXT_PUBLIC_*` variables,
-  logs, or tests.
+- Python: type hints, explicit schemas, small services, and structured error handling.
+- TypeScript: strict types, App Router conventions, and client components only when required.
+- Tests: deterministic, isolated, and free of real credentials/network dependencies.
+- Migrations: hand-review generated SQL and test upgrade paths on a clean database.
 
-## Pull request process
+## Pull request checklist
 
-1. Create a branch named `feat/<topic>`, `fix/<topic>`, or `docs/<topic>`.
-2. Make small, focused changes with tests where applicable.
-3. Ensure `pytest`, `tsc --noEmit`, and `next build` all pass.
-4. Update README/docs if behavior or setup changes.
-5. Open a PR describing what changed, why, and how it was verified.
-
-## Style
-
-- Python: type hints, structured JSON logging, `AppException` subclasses for domain errors.
-- TypeScript/React: App Router, function components, Tailwind utilities, `"use client"` only where
-  interactivity requires it.
-- Docs: Markdown, concise, honest about what is and is not implemented.
+- [ ] Tests added or updated.
+- [ ] Backend tests pass.
+- [ ] Frontend typecheck and production build pass.
+- [ ] No secrets or local environment files are included.
+- [ ] User ownership and authorization are preserved.
+- [ ] Documentation reflects the actual behavior.
+- [ ] Deployment or migration impact is described.
 
 ## License
 
-By contributing, you agree your contributions are licensed under Apache-2.0.
+By contributing, you agree that your contributions are licensed under Apache-2.0.

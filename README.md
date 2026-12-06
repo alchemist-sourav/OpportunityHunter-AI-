@@ -1,159 +1,258 @@
 # OpportunityHunter AI
 
-OpportunityHunter AI helps you discover grants, jobs, and growth opportunities that match your
-goals — privately, with your own API key, on a free-tier-friendly stack.
+**Discover, evaluate, and track opportunities in one private workspace.**
 
-> **Current status: Phase 3 — Firecrawl integration & opportunity discovery.** The FastAPI backend,
-> database layer, structured logging with secret redaction, Alembic migrations, Supabase Auth,
-> per-user encrypted Firecrawl credentials, Firecrawl-powered discovery pipeline, and the Next.js
-> frontend with discovery interface are in place.
-> **Authentication, credential storage, and opportunity discovery are operational.** See
-> [Security](#security) and [Roadmap](#roadmap).
+OpportunityHunter AI is an open-source platform for discovering jobs, internships, grants, and freelance opportunities; extracting structured listings; matching them against a user's profile; and managing applications. It is designed for self-hosting and uses a Bring Your Own Key (BYOK) model for Firecrawl.
+
+> **Status: production hardening — not yet production certified.** Core API, discovery, matching, application tracking, Supabase authentication integration, encrypted per-user Firecrawl credentials, and the web application are present. A production deployment still requires a real Supabase environment, database migration verification, end-to-end browser testing, and successful CI. Do not treat a successful build as proof of operational readiness.
+
+## Product capabilities
+
+- Supabase email authentication and authenticated user workspace.
+- User profile with skills, experience, target roles, opportunity types, and locations.
+- Per-user Firecrawl API key storage encrypted at rest with AES-256-GCM.
+- Firecrawl-powered opportunity discovery, job status/history, and cancellation.
+- Structured opportunity extraction, normalization, deduplication, and verification metadata.
+- Rule-based explainable opportunity matching and recommendations.
+- Public opportunity explorer and private application tracker.
+- Self-hostable FastAPI backend and Next.js frontend.
 
 ## Architecture
 
-| Layer     | Technology                                        |
-| --------- | ------------------------------------------------- |
-| Frontend  | Next.js (App Router), React, TypeScript, Tailwind CSS |
-| Backend   | Python FastAPI                                     |
-| Database  | PostgreSQL / Supabase                              |
-| ORM       | SQLAlchemy                                         |
-| Migrations| Alembic                                            |
-| Testing   | Pytest (backend), Next.js build + `tsc --noEmit` (frontend) |
-| License   | Apache-2.0                                         |
-
-### Design decisions
-
-- **Each user supplies their own Firecrawl API key.** No shared project key is stored anywhere.
-- **Firecrawl credentials are server-side only.** They are never exposed to browser code, API
-  responses, or logs. Phase 2 adds per-user encrypted storage at rest.
-- **Discovery runs server-side.** Firecrawl API calls are made exclusively from the backend;
-  users only see results, never raw API keys or responses.
-- **The backend starts without a database or a Firecrawl key.** Both are optional at startup; the
-  health endpoint reports their configuration status as booleans only.
-- **Free-tier-first hosting.** PostgreSQL/Supabase free tiers, self-hostable backend, static-friendly
-  frontend.
-
-## Repository layout
-
+```mermaid
+flowchart LR
+  U[User] --> FE[Next.js Web App]
+  FE -->|Supabase Auth| SA[Supabase Auth]
+  FE -->|Bearer access token| API[FastAPI API]
+  API -->|JWKS signature verification| SA
+  API --> DB[(Supabase PostgreSQL)]
+  API --> ENC[Encrypted user credentials]
+  API --> DISC[Discovery orchestrator]
+  DISC --> FC[Firecrawl API]
+  DISC --> EX[Extract and normalize]
+  EX --> DB
+  DB --> MATCH[Explainable matching]
+  MATCH --> FE
+  FE --> TRACK[Application tracker]
+  TRACK --> API
 ```
-backend/                  FastAPI application
+
+### Request and discovery flow
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Web as Next.js
+  participant Auth as Supabase Auth
+  participant API as FastAPI
+  participant DB as PostgreSQL
+  participant FC as Firecrawl
+
+  User->>Web: Sign in
+  Web->>Auth: Email/password authentication
+  Auth-->>Web: Access + refresh tokens
+  Web->>API: API request + Bearer access token
+  API->>Auth: Resolve signing key from JWKS
+  API->>API: Verify signature, issuer, audience, expiry
+  API->>DB: Read user profile and encrypted BYOK credential
+  User->>Web: Start opportunity discovery
+  Web->>API: Create discovery job
+  API->>FC: Crawl permitted sources
+  FC-->>API: Page content
+  API->>API: Extract, normalize, deduplicate, verify
+  API->>DB: Persist opportunities and job state
+  API-->>Web: Job status and results
+```
+
+### Technology
+
+| Layer | Technology |
+|---|---|
+| Web | Next.js App Router, React, TypeScript, Tailwind CSS |
+| API | Python, FastAPI, Pydantic |
+| Database | PostgreSQL / Supabase |
+| ORM and migrations | SQLAlchemy, Alembic |
+| Authentication | Supabase Auth; asymmetric JWT verification via JWKS |
+| Discovery | Firecrawl API, user-provided keys |
+| Credential encryption | AES-256-GCM |
+| Tests | Pytest, TypeScript checks, Next.js production build |
+| License | Apache-2.0 |
+
+## Repository structure
+
+```text
+backend/
   app/
-    main.py               App entry point (lifespan, CORS, exception handlers, router)
-    core/                 Settings, exceptions, handlers, JSON logging, secret redaction
-    database/             SQLAlchemy base + lazy engine/session management
-    models/               SQLAlchemy models (user profiles, credentials, discovery jobs)
-    schemas/              Pydantic schemas (request/response validation)
-    services/             Business logic (profile, credential, discovery orchestration)
-    scrapers/             Firecrawl client, sources, discovery service
-    api/routers/          API v1 routers (health, auth, profile, credentials, discovery)
-  alembic/                Migration environment
-  tests/                  Pytest suite
-frontend/                 Next.js application
-  app/                    App Router pages (landing, auth, dashboard, opportunities, profile, settings)
-  components/             Layout, landing, shared, discovery, and UI components
-  hooks/                  Client hooks
-  lib/                    Browser-safe API client (no secrets)
-  types/                  Shared TypeScript types
-docs/                     Project documentation
-scripts/                  Automation scripts
+    api/             HTTP routers and dependencies
+    core/            Settings, auth, exceptions, logging and redaction
+    database/        SQLAlchemy engine and session management
+    models/          Persistence models
+    schemas/         Request and response schemas
+    services/        Profiles, credentials, discovery and applications
+    matching/        Explainable matching engine
+    scrapers/        Firecrawl integration and extraction pipeline
+  alembic/           Reviewed database migrations
+  tests/             Backend tests
+frontend/
+  app/               Next.js routes
+  components/        Auth, workspace, discovery and tracker UI
+  lib/               API clients and Supabase auth helpers
+docs/                Deployment and architecture documentation
+.github/workflows/   CI checks
 ```
 
-## Quickstart
+## Local development
 
-### Backend
+### Prerequisites
+
+- Python 3.11+ (CI currently targets Python 3.12)
+- Node.js 22+
+- npm
+- A Supabase project for real authentication and PostgreSQL integration
+- A Firecrawl API key for live discovery (optional for UI and unit tests)
+
+### 1. Clone
+
+```bash
+git clone https://github.com/alchemist-sourav/OpportunityHunter-AI-.git
+cd OpportunityHunter-AI-
+```
+
+### 2. Backend
+
+Windows PowerShell:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Linux/macOS:
 
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
 source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+cp .env.example .env
 ```
 
-Verify:
+Set the backend environment variables described below, then:
 
 ```bash
-curl http://127.0.0.1:8000/api/v1/health
-# {"status":"ok","app":"OpportunityHunter AI","version":"0.1.0","environment":"development","database_configured":false,"firecrawl_configured":false,"auth_configured":false}
-```
-
-Run tests:
-
-```bash
-python -m pytest
-```
-
-Run migrations (only when `DATABASE_URL` is set):
-
-```bash
-alembic revision --autogenerate -m "init"
 alembic upgrade head
+python -m pytest
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### Frontend
+API health: http://127.0.0.1:8000/api/v1/health  
+Interactive API docs are enabled only outside production: http://127.0.0.1:8000/docs
+
+### 3. Frontend
 
 ```bash
 cd frontend
-npm install
-npm run dev        # http://localhost:3000
-npm run typecheck  # TypeScript check
-npm run build      # Production build
+npm ci
 ```
 
-## Configuration
+Create `.env.local`:
 
-Copy `.env.example` to `.env` and adjust. All secret fields are empty placeholders; the app runs
-without them.
+```dotenv
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+```
 
-| Variable                        | Where      | Purpose                                        |
-| ------------------------------- | ---------- | ---------------------------------------------- |
-| `DATABASE_URL`                  | backend    | PostgreSQL connection string (optional)        |
-| `SUPABASE_URL` / keys           | backend    | Supabase access (server-side only)             |
-| `SUPABASE_JWT_SECRET`           | backend    | JWT secret for verifying user tokens (server-side only) |
-| `SUPABASE_JWT_ISSUER`           | backend    | Optional explicit JWT issuer URL               |
-| `SUPABASE_JWT_AUDIENCE`         | backend    | JWT audience (default: `authenticated`)        |
-| `FIRECRAWL_API_KEY`             | backend    | Firecrawl key — **never** `NEXT_PUBLIC_*`      |
-| `FIRECRAWL_BASE_URL`            | backend    | Firecrawl API base URL (default: `https://api.firecrawl.dev`) |
-| `FIRECRAWL_TIMEOUT_SECONDS`     | backend    | Request timeout for Firecrawl calls (default: 30) |
-| `FIRECRAWL_VALIDATE_LIVE`       | backend    | Live-validate user keys on save (default: `false`) |
-| `FIRECRAWL_ENCRYPTION_KEY`      | backend    | Key for Phase 2 encrypted per-user storage     |
-| `DISCOVERY_MAX_RESULTS`         | backend    | Max results per discovery request (default: 20) |
-| `DISCOVERY_MAX_CONCURRENT_JOBS` | backend    | Max concurrent jobs per user (default: 2)      |
-| `DISCOVERY_DAILY_QUOTA`         | backend    | Daily discovery quota per user (default: 10)   |
-| `DISCOVERY_MAX_DOMAINS`         | backend    | Max source domains per request (default: 8)    |
-| `DISCOVERY_SUPPORTED_DOMAINS`   | backend    | Comma-separated allowed domains for crawling   |
-| `DISCOVERY_POLL_SECONDS`        | backend    | Poll interval for crawl status (default: 5)    |
-| `DISCOVERY_MAX_WAIT_SECONDS`    | backend    | Max wait time for crawl completion (default: 300) |
-| `DISCOVERY_MAX_RESPONSE_BYTES`  | backend    | Max markdown bytes per result (default: 200000) |
-| `DISCOVERY_MAX_STORED_RESULTS`  | backend    | Max results stored per job (default: 60)       |
-| `DISCOVERY_MAX_RETRIES`         | backend    | Max retries for Firecrawl calls (default: 2)   |
-| `NEXT_PUBLIC_API_URL`           | frontend   | Public API base URL only — no secrets here     |
+Then:
 
-## Security
+```bash
+npm run dev
+npm run typecheck
+npm run build
+```
 
-- Secrets are excluded from Git (`.gitignore`); `.env.example` contains placeholders only.
-- Logs never contain tokens, passwords, or API keys; `app/core/redact.py` redacts secret values.
-- Browser-side code only ever receives public configuration.
-- Firecrawl credentials are encrypted at rest with AES-256-GCM; decryption happens only in
-  server-side code paths that need to call Firecrawl.
-- Discovery jobs are scoped to the authenticated user; no cross-user access.
-- Crawl targets are validated against an allowlist and checked for private IP / metadata endpoints.
-- See [SECURITY.md](SECURITY.md) for the vulnerability-reporting process and the Phase 2/3
-  credential-encryption and discovery-safety plans.
+Open http://localhost:3000.
+
+## Environment configuration
+
+Backend `backend/.env` (never commit this file):
+
+| Variable | Required | Purpose |
+|---|---:|---|
+| `DATABASE_URL` | Yes for DB-backed routes | SQLAlchemy PostgreSQL URL. URL-encode reserved password characters. |
+| `SUPABASE_URL` | Yes | Project URL; used to locate the Auth JWKS endpoint. |
+| `SUPABASE_JWT_ISSUER` | No | Defaults to `{SUPABASE_URL}/auth/v1`. |
+| `SUPABASE_JWT_AUDIENCE` | No | Defaults to `authenticated`. |
+| `SUPABASE_JWT_SECRET` | Legacy only | Only for explicitly configured legacy HS256 projects; not needed for asymmetric signing keys. |
+| `FIRECRAWL_ENCRYPTION_KEY` | Yes for BYOK storage | 32-byte key encoded as 64 hexadecimal characters. Keep stable; rotating it requires re-encrypting stored credentials. |
+| `FIRECRAWL_API_KEY` | No | Optional server-level key; normal product usage is per-user BYOK. |
+| `CORS_ORIGINS` | Yes in production | Comma-separated exact frontend origins. |
+| `ENVIRONMENT` | No | Set to `production` in production. |
+| `DEBUG` | No | Must remain `false` in production. |
+
+Frontend `frontend/.env.local`:
+
+- `NEXT_PUBLIC_API_URL`
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+Only Supabase's publishable key belongs in browser-exposed variables. Never put database credentials, service-role keys, JWT secrets, Firecrawl keys, or encryption keys in `NEXT_PUBLIC_*`.
+
+## Security notes
+
+- API requests require a Supabase access token; the API validates signature, issuer, audience, expiry, and role.
+- Asymmetric Supabase signing keys are resolved from `/auth/v1/.well-known/jwks.json`; legacy HS256 is supported only when an explicit legacy secret is configured.
+- Firecrawl keys are encrypted server-side and scoped to the owning user.
+- Never log or return credentials or access tokens.
+- Keep CORS restricted to the actual deployed frontend origins.
+- Review `SECURITY.md` before reporting or handling vulnerabilities.
+
+## Database migrations
+
+The current migration chain is expected to end at `0004_application_tracker`. Inspect before applying:
+
+```bash
+cd backend
+alembic heads
+alembic history
+alembic current
+alembic upgrade head
+```
+
+Do not run `alembic revision --autogenerate` as a routine setup step. New migrations must be reviewed and committed with their model changes.
+
+## CI and quality gates
+
+The GitHub Actions workflow runs backend tests and frontend typecheck/build. Before release, also complete the manual smoke test in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). CI green does not replace a real Supabase login, database migration, Firecrawl crawl, or multi-user authorization test.
+
+## Deployment
+
+Deployment templates are provided for Render (API) and Vercel (web). Configure secrets in each provider's environment settings, apply migrations against the intended Supabase database, and run the production smoke tests before opening public signups. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Roadmap
 
-- **Phase 1 (done):** Backend foundation, health endpoint, frontend shell, security posture, docs.
-- **Phase 2 (done):** Authentication, per-user encrypted Firecrawl credential storage.
-- **Phase 3 (done):** Firecrawl-powered opportunity discovery, search API, history, cancellation.
-- **Phase 4:** Notifications, dashboards, self-hosting hardening.
+- [x] API foundation, database models and migrations
+- [x] Supabase authentication integration and user-scoped API
+- [x] Encrypted per-user Firecrawl BYOK storage
+- [x] Discovery, extraction, opportunity normalization and matching
+- [x] Public explorer and application tracking API/UI
+- [x] CI and initial deployment templates
+- [ ] Confirm asymmetric JWKS authentication against the live Supabase project
+- [ ] Verify clean-database migrations and production DB connectivity
+- [ ] Complete browser E2E tests for signup, email confirmation, login, refresh and logout
+- [ ] Verify discovery end-to-end using a real user-owned Firecrawl key
+- [ ] Add durable background job execution and operational monitoring before scaling
+- [ ] Complete accessibility, rate-limit, backup/restore and incident-response review
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and focused pull requests are welcome.
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).

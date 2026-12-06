@@ -135,3 +135,96 @@ def test_resolve_issuer_falls_back_to_supabase_url(monkeypatch: pytest.MonkeyPat
         lambda: Settings(supabase_jwt_secret=JWT_SECRET, supabase_jwt_issuer=None, supabase_url="https://x.supabase.co"),
     )
     assert security.resolve_issuer() == "https://x.supabase.co/auth/v1"
+
+
+def test_verify_es256_token_uses_supabase_jwks(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    payload = {
+        "sub": "user-es256",
+        "role": "authenticated",
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "exp": int(time.time()) + 60,
+        "email": "es256@example.com",
+        "email_verified": True,
+        "app_metadata": {"provider": "email"},
+    }
+    token = jwt.encode(payload, private_key, algorithm="ES256", headers={"kid": "test-key"})
+    public_key = private_key.public_key()
+
+    class FakeJwksClient:
+        def get_signing_key_from_jwt(self, received_token: str):
+            assert received_token == token
+            return SimpleNamespace(key=public_key)
+
+    monkeypatch.setattr(
+        security,
+        "get_settings",
+        lambda: Settings(
+            supabase_url="https://project.supabase.co",
+            supabase_jwt_issuer=ISSUER,
+            supabase_jwt_audience=AUDIENCE,
+        ),
+    )
+    monkeypatch.setattr(security, "_jwks_client", lambda url: FakeJwksClient())
+
+    user = security.verify_supabase_token(token)
+    assert user.user_id == "user-es256"
+    assert user.email == "es256@example.com"
+
+
+def test_verify_es256_rejects_invalid_signature(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    signing_key = ec.generate_private_key(ec.SECP256R1())
+    wrong_key = ec.generate_private_key(ec.SECP256R1())
+    payload = {
+        "sub": "user-es256",
+        "role": "authenticated",
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "exp": int(time.time()) + 60,
+    }
+    token = jwt.encode(payload, signing_key, algorithm="ES256", headers={"kid": "test-key"})
+
+    class FakeJwksClient:
+        def get_signing_key_from_jwt(self, received_token: str):
+            return SimpleNamespace(key=wrong_key.public_key())
+
+    monkeypatch.setattr(
+        security,
+        "get_settings",
+        lambda: Settings(
+            supabase_url="https://project.supabase.co",
+            supabase_jwt_issuer=ISSUER,
+            supabase_jwt_audience=AUDIENCE,
+        ),
+    )
+    monkeypatch.setattr(security, "_jwks_client", lambda url: FakeJwksClient())
+
+    with pytest.raises(InvalidTokenError):
+        security.verify_supabase_token(token)
+
+
+def test_verify_rejects_unexpected_algorithm(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        security,
+        "get_settings",
+        lambda: Settings(
+            supabase_url="https://project.supabase.co",
+            supabase_jwt_issuer=ISSUER,
+            supabase_jwt_audience=AUDIENCE,
+            supabase_jwt_secret=JWT_SECRET,
+        ),
+    )
+    token = jwt.encode(
+        {"sub": "user", "role": "authenticated", "iss": ISSUER, "aud": AUDIENCE, "exp": int(time.time()) + 60},
+        JWT_SECRET,
+        algorithm="HS384",
+    )
+    with pytest.raises(InvalidTokenError):
+        security.verify_supabase_token(token)

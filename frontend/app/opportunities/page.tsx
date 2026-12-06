@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import AuthGate from '@/components/auth/auth-gate';
 import { startDiscoverySearch, getDiscoveryJob, cancelDiscoveryJob, getDiscoveryHistory } from '@/lib/discovery';
-import { fetchOpportunities, extractFromDiscoveryJob, verifyOpportunity } from '@/lib/opportunity';
+import { extractFromDiscoveryJob, batchVerifyOpportunities } from '@/lib/opportunity';
 import type { DiscoveryJob, DiscoverySearchRequest, DiscoveryHistoryResponse } from '@/types';
 import { DiscoveryForm, DiscoveryStatus, DiscoveryResults, DiscoveryHistory } from '@/components/discovery';
 import { OpportunityList } from '@/components/opportunity';
@@ -23,6 +24,10 @@ export default function OpportunitiesPage() {
   const [selectedOpportunity, setSelectedOpportunity] = useState<string | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
+  const [extractedOpportunityIds, setExtractedOpportunityIds] = useState<string[]>([]);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => { if (pollTimer.current) clearTimeout(pollTimer.current); }, []);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -68,7 +73,7 @@ export default function OpportunitiesPage() {
         setCurrentJob(job);
         
         if (job.status === 'running' || job.status === 'pending') {
-          setTimeout(poll, 3000);
+          pollTimer.current = setTimeout(poll, 3000);
         } else {
           setIsPolling(false);
           loadHistory();
@@ -94,6 +99,7 @@ export default function OpportunitiesPage() {
       if (result.errors.length > 0) {
         setExtractError(result.errors.join('; '));
       }
+      setExtractedOpportunityIds([...result.created, ...result.updated]);
       setShowOpportunities(true);
     } catch (err) {
       setExtractError(err instanceof Error ? err.message : 'Failed to extract opportunities');
@@ -103,11 +109,16 @@ export default function OpportunitiesPage() {
   };
 
   const handleVerify = async () => {
-    if (!currentJob) return;
+    if (extractedOpportunityIds.length === 0) {
+      setExtractError('Extract opportunities before verifying them.');
+      return;
+    }
     try {
-      await verifyOpportunity(currentJob.id);
+      const result = await batchVerifyOpportunities({ opportunity_ids: extractedOpportunityIds });
+      if (result.errors.length > 0) setExtractError(result.errors.join('; '));
+      else setExtractError(null);
     } catch (err) {
-      console.error('Verification failed:', err);
+      setExtractError(err instanceof Error ? err.message : 'Verification failed');
     }
   };
 
@@ -169,7 +180,7 @@ export default function OpportunitiesPage() {
             </button>
             <button
               onClick={handleVerify}
-              disabled={!currentJob.results?.length}
+              disabled={extractedOpportunityIds.length === 0}
               className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               Verify Opportunities
@@ -254,6 +265,7 @@ export default function OpportunitiesPage() {
   );
 
   return (
+    <AuthGate>
     <div className="max-w-7xl mx-auto space-y-6">
       <div>
         <div className="flex items-center justify-between mb-4">
@@ -327,5 +339,6 @@ export default function OpportunitiesPage() {
     </div>
   )}
 </div>
+    </AuthGate>
   );
 }

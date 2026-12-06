@@ -27,10 +27,10 @@ async def lifespan(app: FastAPI):
     logger.info("Starting %s v%s", settings.app_name, settings.app_version)
     logger.info("environment=%s api_prefix=%s", settings.environment, settings.api_prefix)
     logger.info(
-        "database_configured=%s firecrawl_configured=%s auth_configured=%s",
+        "database_configured=%s supabase_auth_configured=%s credential_encryption_configured=%s",
         bool(settings.database_url),
-        bool(settings.firecrawl_api_key),
-        bool(settings.supabase_jwt_secret),
+        bool(settings.supabase_url),
+        bool(settings.firecrawl_encryption_key),
     )
     yield
     logger.info("Shutting down %s", settings.app_name)
@@ -40,15 +40,17 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description="OpportunityHunter AI backend API. Phase 2: Supabase Auth, profiles, encrypted credentials.",
+        description="OpportunityHunter AI API for authenticated opportunity discovery, matching, and application tracking.",
         lifespan=lifespan,
+        docs_url=None if settings.environment == "production" else "/docs",
+        redoc_url=None if settings.environment == "production" else "/redoc",
     )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Accept"],
     )
     application.add_exception_handler(AppException, app_exception_handler)
     application.add_exception_handler(RequestValidationError, validation_exception_handler)

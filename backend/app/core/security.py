@@ -92,6 +92,10 @@ def _decode_token(token: str, issuer: str, audience: str) -> dict[str, object]:
             raise InvalidTokenError() from exc
 
     # Compatibility for projects still explicitly using the legacy HS256 signing secret.
+    if algorithm == LEGACY_ALGORITHM and not settings.supabase_jwt_secret:
+        raise AuthenticationNotConfiguredError(
+            "This token uses legacy HS256 signing; configure SUPABASE_JWT_SECRET or switch Supabase to asymmetric signing."
+        )
     if algorithm == LEGACY_ALGORITHM and settings.supabase_jwt_secret:
         try:
             return jwt.decode(

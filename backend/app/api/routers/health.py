@@ -14,6 +14,6 @@ def health() -> dict[str, object]:
         "version": settings.app_version,
         "environment": settings.environment,
         "database_configured": bool(settings.database_url),
-        "firecrawl_configured": bool(settings.firecrawl_api_key),
-        "auth_configured": bool(settings.supabase_jwt_secret),
+        "firecrawl_configured": False,  # Firecrawl is configured per user (BYOK).
+        "auth_configured": bool(settings.supabase_url),
     }

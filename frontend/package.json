@@ -2,7 +2,7 @@
   "name": "opportunity-hunter-ai-frontend",
   "version": "0.1.0",
   "private": true,
-  "description": "OpportunityHunter AI frontend — Next.js App Router, TypeScript, Tailwind CSS. Phase 1 foundation only.",
+  "description": "OpportunityHunter AI web application — Next.js App Router, TypeScript, Tailwind CSS.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -53,6 +53,12 @@ class FirecrawlServerError(FirecrawlError):
     error_code = "firecrawl_server_error"
 
 
+class FirecrawlCrawlFailedError(FirecrawlError):
+    """A crawl reached Firecrawl's terminal failed state."""
+
+    error_code = "firecrawl_crawl_failed"
+
+
 class FirecrawlNetworkError(FirecrawlError):
     error_code = "firecrawl_network_error"
 
@@ -157,7 +163,7 @@ class FirecrawlClient:
                 response = self._client.request(method, url, **kwargs)
             except httpx.TimeoutException as exc:
                 last_error = FirecrawlTimeoutError(
-                    "Firecrawl request timed out.", status_code=exc.__class__
+                    "Firecrawl request timed out.", status_code=None
                 )
                 logger.info(
                     "firecrawl_timeout method=%s path=%s attempt=%s",

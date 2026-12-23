@@ -5,7 +5,6 @@ Revises: 0004_application_tracker
 Create Date: 2026-12-06
 """
 from alembic import op
-import sqlalchemy as sa
 
 
 revision = "0005_rls_and_roles"

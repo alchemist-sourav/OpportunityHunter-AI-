@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import (
     CredentialDecryptionError,
-    EncryptionKeyNotConfiguredError,
     DiscoveryCredentialMissingError,
     DiscoveryInvalidUrlError,
     DiscoveryTimeoutError,
+    EncryptionKeyNotConfiguredError,
 )
 from app.database.engine import get_session_factory
 from app.models.discovery_models import DiscoveryJob
@@ -26,6 +26,7 @@ from app.scrapers.firecrawl_client import (
     CrawlStatus,
     FirecrawlAuthError,
     FirecrawlClient,
+    FirecrawlError,
     FirecrawlNetworkError,
     FirecrawlRateLimitError,
     FirecrawlServerError,

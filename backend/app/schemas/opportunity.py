@@ -44,7 +44,7 @@ class OpportunityBase(BaseModel):
             and info.data.get("salary_min") is not None
             and v < info.data["salary_min"]
         ):
-                raise ValueError("salary_max must be >= salary_min")
+            raise ValueError("salary_max must be >= salary_min")
         return v
 
 

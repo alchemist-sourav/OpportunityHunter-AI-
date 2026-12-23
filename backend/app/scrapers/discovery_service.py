@@ -226,9 +226,12 @@ def _execute_job(
                 if status.status == "failed":
                     # Firecrawl's failed terminal state must never be recorded as
                     # a successful discovery job, even when partial documents exist.
-                    raise FirecrawlCrawlFailedError(
-                        status.error or "Firecrawl reported that the crawl failed."
+                    _fail_job(
+                        session,
+                        job,
+                        status.error or "Firecrawl reported that the crawl failed.",
                     )
+                    return
 
                 total_credits += status.credits_used
                 total_pages_seen += status.total

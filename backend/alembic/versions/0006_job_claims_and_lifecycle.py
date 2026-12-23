@@ -5,8 +5,9 @@ Revises: 0005_rls_and_roles
 Create Date: 2026-12-21 18:00:00.000000
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 
 revision = "0006_job_claims_and_lifecycle"

@@ -318,7 +318,7 @@ class MatchingService:
 
             count = 0
             for opp in opps:
-                match = self.match_user_to_opportunity(user, opp)
+                self.match_user_to_opportunity(user, opp)
                 # Could persist here if we add a recommendations table
                 count += 1
 

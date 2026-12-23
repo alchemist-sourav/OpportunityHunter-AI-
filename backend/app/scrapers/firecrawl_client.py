@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any
+from typing import Any, Self
 
 import httpx
 
@@ -140,7 +140,7 @@ class FirecrawlClient:
     def close(self) -> None:
         self._client.close()
 
-    def __enter__(self) -> FirecrawlClient:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -155,9 +155,9 @@ class FirecrawlClient:
         for attempt in range(attempts):
             try:
                 response = self._client.request(method, url, **kwargs)
-            except httpx.TimeoutException as exc:
+            except httpx.TimeoutException:
                 last_error = FirecrawlTimeoutError(
-                    "Firecrawl request timed out.", status_code=exc.__class__
+                    "Firecrawl request timed out.", status_code=None
                 )
                 logger.info(
                     "firecrawl_timeout method=%s path=%s attempt=%s",

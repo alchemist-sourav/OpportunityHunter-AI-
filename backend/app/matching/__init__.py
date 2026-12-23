@@ -31,9 +31,7 @@ from app.matching.scoring import (
     MatchingConfig,
     MatchResult,
     ScoringEngine,
-    calculate_experience_match_score,
     calculate_salary_match_score,
-    calculate_skill_match_score,
 )
 from app.matching.skill_matcher import (
     SkillMatchResult,
@@ -43,41 +41,34 @@ from app.matching.skill_matcher import (
 )
 
 __all__ = [
-    # Normalizer
-    "normalize_skill",
-    "normalize_skills",
-    "get_skill_category",
-    "categorize_skills",
-    "extract_skill_tokens",
+    "DEFAULT_CONFIG",
+    "OPPORTUNITY_TYPE_ROLE_MAP",
     "SKILL_ALIASES",
     "SKILL_CATEGORIES",
-    # Skill matcher
-    "match_skills",
-    "SkillMatchResult",
-    "calculate_skill_match_score",
-    "get_missing_skills_summary",
-    # Experience matcher
-    "match_experience",
     "ExperienceMatchResult",
-    "calculate_experience_match_score",
-    "get_experience_match_explanation",
-    # Location matcher
-    "match_location",
-    "calculate_location_match_score",
-    "get_location_match_explanation",
-    # Role matcher
-    "match_roles_and_type",
-    "calculate_role_match_score",
-    "get_role_match_explanation",
-    "OPPORTUNITY_TYPE_ROLE_MAP",
-    # Scoring
-    "MatchingConfig",
-    "DEFAULT_CONFIG",
-    "ScoringEngine",
     "MatchExplanation",
     "MatchResult",
-    "calculate_salary_match_score",
-    # Service
+    "MatchingConfig",
     "MatchingService",
+    "ScoringEngine",
+    "SkillMatchResult",
+    "calculate_experience_match_score",
+    "calculate_location_match_score",
+    "calculate_role_match_score",
+    "calculate_salary_match_score",
+    "calculate_skill_match_score",
+    "categorize_skills",
+    "extract_skill_tokens",
+    "get_experience_match_explanation",
+    "get_location_match_explanation",
     "get_matching_service",
+    "get_missing_skills_summary",
+    "get_role_match_explanation",
+    "get_skill_category",
+    "match_experience",
+    "match_location",
+    "match_roles_and_type",
+    "match_skills",
+    "normalize_skill",
+    "normalize_skills",
 ]

@@ -496,12 +496,17 @@ def execute_job(
 
     try:
         run_discovery_job(job_id=job.id, session=session)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - worker boundary classifies all job failures
         error_kind = _classify_error(exc)
         try:
             session.rollback()
         except Exception:
-            pass
+            logger.exception(
+                "discovery_session_rollback_failed job_id=%s worker_id=%s",
+                job.id,
+                worker_id,
+            )
+            raise
 
         fresh = session.get(DiscoveryJob, job.id)
         if fresh is None:

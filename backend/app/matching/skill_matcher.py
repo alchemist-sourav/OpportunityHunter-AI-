@@ -26,9 +26,7 @@ def _fuzzy_match(skill1: str, skill2: str) -> bool:
     if skill1 == skill2:
         return True
     # Check if one is a substring of the other (for compound skills)
-    if skill1 in skill2 or skill2 in skill1:
-        return True
-    return False
+    return bool(skill1 in skill2 or skill2 in skill1)
 
 
 def match_skills(

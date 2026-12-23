@@ -127,7 +127,6 @@ def _decode_token(token: str, issuer: str, audience: str) -> dict[str, object]:
 
 
 def verify_supabase_token(token: str) -> AuthUser:
-    settings = get_settings()
     issuer = resolve_issuer()
     if not issuer:
         raise AuthenticationNotConfiguredError(

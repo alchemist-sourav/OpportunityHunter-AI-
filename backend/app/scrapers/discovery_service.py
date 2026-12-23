@@ -12,9 +12,11 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import (
+    CredentialDecryptionError,
     DiscoveryCredentialMissingError,
     DiscoveryInvalidUrlError,
     DiscoveryTimeoutError,
+    EncryptionKeyNotConfiguredError,
 )
 from app.database.engine import get_session_factory
 from app.models.discovery_models import DiscoveryJob
@@ -25,7 +27,10 @@ from app.scrapers.firecrawl_client import (
     FirecrawlAuthError,
     FirecrawlClient,
     FirecrawlError,
+    FirecrawlNetworkError,
     FirecrawlRateLimitError,
+    FirecrawlServerError,
+    FirecrawlTimeoutError,
     client_from_settings,
 )
 from app.services.credential_service import get_firecrawl_credential
@@ -220,6 +225,15 @@ def _execute_job(
                 )
                 if status is None:
                     continue  # timed out; per-domain skip, kept running overall
+                if status.status == "failed":
+                    # Firecrawl's failed terminal state must never be recorded as
+                    # a successful discovery job, even when partial documents exist.
+                    _fail_job(
+                        session,
+                        job,
+                        status.error or "Firecrawl reported that the crawl failed.",
+                    )
+                    return
 
                 total_credits += status.credits_used
                 total_pages_seen += status.total
@@ -294,7 +308,8 @@ def build_client_or_fail(
         from app.services.credential_service import decrypt_firecrawl_credential
 
         api_key = decrypt_firecrawl_credential(credential)
-    except Exception:
+    except (CredentialDecryptionError, EncryptionKeyNotConfiguredError):
+        logger.exception("firecrawl_credential_decryption_failed user_id=%s", user_id)
         return None, "Stored Firecrawl credential could not be decrypted."
     if not api_key:
         return None, "Stored Firecrawl credential is empty."
@@ -319,8 +334,8 @@ def _poll_crawl(
             return CrawlStatus(status=CRAWL_CANCELLED)
         try:
             last_status = client.get_crawl_status(crawl_id)
-        except FirecrawlError as exc:
-            logger.warning("discovery_poll_failed code=%s retrying", exc.error_code)
+        except (FirecrawlServerError, FirecrawlNetworkError, FirecrawlTimeoutError) as exc:
+            logger.warning("discovery_poll_transient_failure code=%s retrying", exc.error_code)
             time.sleep(poll_interval)
             continue
         if last_status.is_terminal:

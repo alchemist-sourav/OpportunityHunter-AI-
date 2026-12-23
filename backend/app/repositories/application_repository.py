@@ -1,9 +1,10 @@
 import uuid
 from datetime import UTC, datetime
 
-from app.models.application_models import UserApplication
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.models.application_models import UserApplication
 
 
 class ApplicationRepository:

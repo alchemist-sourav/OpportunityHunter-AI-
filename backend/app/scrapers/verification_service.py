@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 
 import httpx
 
-from app.core.config import get_settings
 from app.database.engine import session_with_user_context
 from app.models.opportunity_models import Opportunity, VerificationStatus
 from app.scrapers.sources import validate_public_url
@@ -108,12 +107,11 @@ class VerificationService:
             )
 
         client = await self._get_client()
-        settings = get_settings()
 
         for url_type, url in urls_to_check:
             try:
                 validate_public_url(url)
-            except Exception as e:
+            except ValueError as e:
                 logger.warning(
                     "verification_url_blocked type=%s url=%s reason=%s",
                     url_type,

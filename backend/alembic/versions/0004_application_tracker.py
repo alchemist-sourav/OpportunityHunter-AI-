@@ -4,8 +4,8 @@ Revision ID: 0004_application_tracker
 Revises: 0003_opportunities
 Create Date: 2026-11-19
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 
 revision = "0004_application_tracker"

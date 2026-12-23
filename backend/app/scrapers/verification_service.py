@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 
 import httpx
 
-from app.core.config import get_settings
 from app.database.engine import session_with_user_context
 from app.models.opportunity_models import Opportunity, VerificationStatus
 from app.scrapers.sources import validate_public_url

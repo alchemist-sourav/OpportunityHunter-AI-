@@ -108,12 +108,11 @@ class VerificationService:
             )
 
         client = await self._get_client()
-        settings = get_settings()
 
         for url_type, url in urls_to_check:
             try:
                 validate_public_url(url)
-            except Exception as e:
+            except ValueError as e:
                 logger.warning(
                     "verification_url_blocked type=%s url=%s reason=%s",
                     url_type,

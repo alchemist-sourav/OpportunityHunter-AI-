@@ -73,9 +73,7 @@ class OpportunityFingerprint:
 def normalize_url(url: str) -> NormalizedUrl:
     """Normalize a URL by removing tracking parameters and standardizing format."""
     parsed = urlparse(url.strip())
-    domain = parsed.netloc.lower()
-    if domain.startswith("www."):
-        domain = domain[4:]
+    domain = parsed.netloc.lower().removeprefix("www.")
     path = parsed.path.rstrip("/")
     query_params = dict(parse_qsl(parsed.query, keep_blank_values=True))
     filtered_params = {
@@ -197,14 +195,11 @@ def is_similar_opportunity(
     if existing.fingerprint == generate_fingerprint(title, company_name, url):
         return True
 
-    if (
+    return bool(
         existing.source_url
         and url
         and normalize_url(existing.source_url).url == normalize_url(url).url
-    ):
-        return True
-
-    return False
+    )
 
 
 class DuplicateDetector:

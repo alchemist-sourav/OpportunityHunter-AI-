@@ -53,11 +53,6 @@ class FirecrawlServerError(FirecrawlError):
     error_code = "firecrawl_server_error"
 
 
-class FirecrawlCrawlFailedError(FirecrawlError):
-    """A crawl reached Firecrawl's terminal failed state."""
-
-    error_code = "firecrawl_crawl_failed"
-
 
 class FirecrawlNetworkError(FirecrawlError):
     error_code = "firecrawl_network_error"

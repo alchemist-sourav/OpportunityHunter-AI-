@@ -46,7 +46,7 @@ class DiscoverySearchRequest(BaseModel):
             cleaned.append(domain)
         return cleaned
 
-    def model_post_init(self, __context: object) -> None:
+    def model_post_init(self, __context: object, /) -> None:
         settings = get_settings()
         self.max_results = min(self.max_results, settings.discovery_max_results)
         if not self.source_domains:

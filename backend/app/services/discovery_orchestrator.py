@@ -496,7 +496,7 @@ def execute_job(
 
     try:
         run_discovery_job(job_id=job.id, session=session)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - worker boundary classifies all job failures
         error_kind = _classify_error(exc)
         try:
             session.rollback()

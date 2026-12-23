@@ -501,7 +501,12 @@ def execute_job(
         try:
             session.rollback()
         except Exception:
-            pass
+            logger.exception(
+                "discovery_session_rollback_failed job_id=%s worker_id=%s",
+                job.id,
+                worker_id,
+            )
+            raise
 
         fresh = session.get(DiscoveryJob, job.id)
         if fresh is None:

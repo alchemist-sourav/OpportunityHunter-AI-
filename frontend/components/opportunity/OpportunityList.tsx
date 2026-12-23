@@ -44,14 +44,14 @@ export default function OpportunityList() {
         skills: filters.skills || undefined,
         search: filters.search || undefined,
       });
-      setOpportunities(page === 0 ? data.items : [...opportunities, ...data.items]);
+      setOpportunities(prev => (page === 0 ? data.items : [...prev, ...data.items]));
       setTotal(data.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load opportunities');
     } finally {
       setIsLoading(false);
     }
-  }, [filters, page, limit, opportunities]);
+  }, [filters, page, limit]);
 
   useEffect(() => {
     loadOpportunities();

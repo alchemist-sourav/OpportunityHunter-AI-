@@ -38,7 +38,7 @@ export default function Button({
 
   return (
     <button
-      type="button"
+      type={type}
       disabled={disabled}
       onClick={onClick}
       className={`${variant === "primary" ? primaryClasses : secondaryClasses} ${disabled ? disabledClasses : ""} ${className}`}

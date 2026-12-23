@@ -65,6 +65,16 @@ export interface OpportunityListResponse {
   offset: number;
 }
 
+export interface PublicOpportunityDetail extends OpportunityListItem {
+  description: string | null;
+  required_skills: string[];
+  experience_level: ExperienceLevel | null;
+  employment_type: EmploymentType | null;
+  application_url: string | null;
+  application_deadline: string | null;
+  last_verified_at: string | null;
+}
+
 export interface OpportunityExtractRequest {
   job_id: string;
   result_indices?: number[];

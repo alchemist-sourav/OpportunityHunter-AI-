@@ -10,7 +10,7 @@ export interface Application {
   notes: string | null;
   created_at: string;
   updated_at: string;
-  opportunity?: OpportunitySummary;
+  opportunity?: OpportunitySummary | null;
 }
 
 export interface OpportunitySummary {

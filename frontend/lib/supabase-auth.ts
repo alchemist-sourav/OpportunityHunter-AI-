@@ -7,6 +7,7 @@ type SupabaseAuthResponse = {
   user?: { id: string; email?: string; user_metadata?: Record<string, unknown> };
   msg?: string;
   message?: string;
+  error?: string;
   error_description?: string;
 };
 
@@ -38,6 +39,13 @@ function writeSession(session: SupabaseAuthResponse | null) {
   }
 }
 
+function logAuthEvent(stage: string, status: number | null, errorCode: string | null, detail: string | null) {
+  if (typeof window === "undefined") return;
+  console.log(
+    `[auth] stage=${stage} status=${status ?? "unknown"} error_code=${errorCode ?? "none"} detail=${detail ?? "none"}`,
+  );
+}
+
 async function authRequest(path: string, body: Record<string, unknown>) {
   const { url, key } = config();
   const response = await fetch(`${url}/auth/v1/${path}`, {
@@ -48,8 +56,11 @@ async function authRequest(path: string, body: Record<string, unknown>) {
   });
   const data = await response.json().catch(() => ({})) as SupabaseAuthResponse;
   if (!response.ok) {
+    const errorCode = data.error ?? data.msg ?? data.message ?? data.error_description ?? null;
+    logAuthEvent(path, response.status, errorCode, data.error_description ?? null);
     throw new Error(data.msg || data.message || data.error_description || "Authentication request failed.");
   }
+  logAuthEvent(path, response.status, null, null);
   return data;
 }
 
@@ -84,6 +95,61 @@ export async function signOut() {
   } finally {
     writeSession(null);
   }
+}
+
+export function captureSessionFromUrl(): boolean {
+  if (typeof window === "undefined") return false;
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) return false;
+  const params = new URLSearchParams(hash);
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  if (!accessToken || !refreshToken) return false;
+  const expiresIn = Number(params.get("expires_in") ?? 3600);
+  writeSession({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_in: expiresIn,
+    expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+  });
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  return true;
+}
+
+export async function requestPasswordReset(email: string) {
+  const { url, key } = config();
+  const redirectTo = `${window.location.origin}/reset-password`;
+  const response = await fetch(`${url}/auth/v1/recover`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: key },
+    body: JSON.stringify({ email, redirectTo }),
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({})) as SupabaseAuthResponse;
+  if (!response.ok) {
+    throw new Error(data.msg || data.message || data.error_description || "Unable to send reset email.");
+  }
+}
+
+export async function updatePassword(password: string) {
+  const token = await getAccessToken();
+  if (!token) throw new Error("Your reset link is invalid or has expired.");
+  const { url, key } = config();
+  const response = await fetch(`${url}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ password }),
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({})) as SupabaseAuthResponse;
+  if (!response.ok) {
+    throw new Error(data.msg || data.message || data.error_description || "Unable to update password.");
+  }
+  writeSession(null);
 }
 
 export async function getAccessToken(): Promise<string | null> {

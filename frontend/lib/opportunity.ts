@@ -8,27 +8,8 @@ import type {
   OpportunityVerifyResponse,
   OpportunitySourcesResponse,
   OpportunitySource,
-} from '@/types';
-import { API_BASE_URL } from './api';
-import { authenticatedFetch } from './supabase-auth';
-
-async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const response = await authenticatedFetch(`${API_BASE_URL}/api/v1${endpoint}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    cache: 'no-store',
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: { message: 'Unknown error' } }));
-    throw new Error(error.error?.message || `Request failed with status ${response.status}`);
-  }
-
-  return response.json() as Promise<T>;
-}
+} from "@/types";
+import { fetchWithAuth } from "./api";
 
 export async function fetchOpportunities(params: {
   category?: string;
@@ -76,5 +57,8 @@ export async function batchVerifyOpportunities(payload: OpportunityVerifyRequest
 }
 
 export async function fetchOpportunitySources(opportunityId: string): Promise<OpportunitySource[]> {
-  return fetchWithAuth<OpportunitySource[]>(`/opportunities/${opportunityId}/sources`);
+  const response = await fetchWithAuth<OpportunitySourcesResponse>(
+    `/opportunities/${opportunityId}/sources`
+  );
+  return response.sources;
 }

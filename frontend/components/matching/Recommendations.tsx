@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { fetchRecommendations } from '@/lib/matching';
+import { fetchRecommendations, recalculateMatches } from '@/lib/matching';
 import type { RecommendationItem, MatchingRecommendationsResponse, MatchingRecommendationsRequest } from '@/types';
 import OpportunityCard from '@/components/opportunity/OpportunityCard';
 import Button from '@/components/shared/button';
@@ -97,31 +97,16 @@ export default function MatchingRecommendations() {
   const handleRecalculate = async () => {
     setIsRecalculating(true);
     try {
-      const result = await fetch('/api/v1/matching/recalculate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('supabase_access_token')}`,
-        },
-      });
-      if (result.ok) {
-        const data = await result.json();
-        alert(`Recalculated ${data.recalculated_count} matches`);
-        setPage(0);
-        loadRecommendations();
-      } else {
-        throw new Error('Failed to recalculate');
-      }
+      const data = await recalculateMatches();
+      alert(`Recalculated ${data.recalculated_count} matches`);
+      setPage(0);
+      loadRecommendations();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to recalculate');
     } finally {
       setIsRecalculating(false);
     }
   };
-
-  const VERIFICATION_STATUSES = ['unverified', 'active', 'expired', 'closed', 'inaccessible', 'uncertain'];
-  const OPPORTUNITY_TYPES = ['internship', 'fresher_job', 'full_time_job', 'freelance_project'];
-  const REMOTE_PREFERENCES = ['remote_only', 'hybrid', 'onsite_only', 'no_preference'];
 
   return (
     <div className="space-y-6">

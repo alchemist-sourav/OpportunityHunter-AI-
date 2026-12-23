@@ -4,6 +4,7 @@ Revision ID: 0005_rls_and_roles
 Revises: 0004_application_tracker
 Create Date: 2026-12-06
 """
+
 from alembic import op
 
 

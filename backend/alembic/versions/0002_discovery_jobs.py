@@ -4,8 +4,9 @@ Revision ID: 0002_discovery_jobs
 Revises: 0001_phase2_users
 Create Date: 2026-11-19
 """
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 
 revision = "0002_discovery_jobs"

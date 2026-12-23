@@ -10,8 +10,6 @@ Revises: 0006_job_claims_and_lifecycle
 Create Date: 2026-12-22
 """
 from alembic import op
-
-
 revision = "0007_retry_wait_status"
 down_revision = "0006_job_claims_and_lifecycle"
 branch_labels = None

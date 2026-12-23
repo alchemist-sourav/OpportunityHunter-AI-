@@ -70,21 +70,6 @@ def match_location(
     Returns:
         LocationMatchResult with match details
     """
-    from dataclasses import dataclass
-
-    @dataclass
-    class LocationMatchResult:
-        user_locations: list[str]
-        opportunity_location: str | None
-        user_remote_preference: str | None
-        opportunity_remote_preference: str | None
-        is_location_match: bool
-        is_remote_compatible: bool
-        match_score: float
-        match_explanation: str
-        location_match_type: str
-
-    user_locs = [loc.lower().strip() for loc in user_locations if loc]
     opp_loc = normalize_location(opportunity_location) if opportunity_location else None
 
     # Normalize remote preferences
@@ -92,9 +77,6 @@ def match_location(
     opp_remote = (opportunity_remote_preference or "no_preference").lower()
 
     # Check location match
-    is_location_match = False
-    location_match_type = "none"
-
     if opp_loc:
         for user_loc in [loc.lower() for loc in user_locations if loc]:
             if user_loc == opp_loc:
@@ -131,22 +113,18 @@ def match_location(
     # (e.g., user wants remote_only, job is hybrid -> compatible)
     # User rank >= job rank means user is OK with the job's remote level
     is_remote_compatible = True
-    remote_score = 100.0
     remote_explanation = ""
 
     if user_remote_preference == "remote_only" and opp_remote != "remote_only":
         is_remote_compatible = False
-        remote_score = 0.0
         remote_explanation = (
             "User requires remote-only but opportunity is not remote-only"
         )
     elif user_remote_preference == "hybrid" and opp_remote == "onsite_only":
         is_remote_compatible = False
-        remote_score = 20.0
         remote_explanation = "User prefers hybrid but opportunity is onsite-only"
     elif user_remote_preference == "onsite_only" and opp_remote == "remote_only":
         is_remote_compatible = False
-        remote_score = 10.0
         remote_explanation = "User prefers onsite but opportunity is remote-only"
     else:
         # Compatible - calculate score based on alignment

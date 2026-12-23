@@ -394,7 +394,7 @@ class LLMExtractor(BaseExtractor):
                 logger.warning(
                     "openai package not installed, LLM extraction unavailable"
                 )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - optional LLM provider must fall back safely
                 logger.warning("Failed to initialize OpenAI client: %s", e)
         return self._client
 
@@ -422,7 +422,7 @@ class LLMExtractor(BaseExtractor):
             if content:
                 data = json.loads(content)
                 return self._parse_llm_result(data, url)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - provider/response failures use deterministic fallback
             logger.warning(
                 "LLM extraction failed: %s, falling back to deterministic", e
             )
@@ -473,7 +473,7 @@ Page Content (truncated):
                 return None
             try:
                 return datetime.fromisoformat(value.replace("Z", "+00:00"))
-            except Exception:
+            except (TypeError, ValueError):
                 return None
 
         return ExtractionResult(

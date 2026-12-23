@@ -42,14 +42,14 @@ from app.matching.skill_matcher import (
 
 __all__ = [
     "DEFAULT_CONFIG",
+    "OPPORTUNITY_TYPE_ROLE_MAP",
+    "SKILL_ALIASES",
+    "SKILL_CATEGORIES",
     "ExperienceMatchResult",
     "MatchExplanation",
     "MatchResult",
     "MatchingConfig",
     "MatchingService",
-    "OPPORTUNITY_TYPE_ROLE_MAP",
-    "SKILL_ALIASES",
-    "SKILL_CATEGORIES",
     "ScoringEngine",
     "SkillMatchResult",
     "calculate_experience_match_score",

@@ -53,7 +53,6 @@ class FirecrawlServerError(FirecrawlError):
     error_code = "firecrawl_server_error"
 
 
-
 class FirecrawlNetworkError(FirecrawlError):
     error_code = "firecrawl_network_error"
 

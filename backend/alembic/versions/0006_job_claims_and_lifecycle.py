@@ -4,9 +4,8 @@ Revision ID: 0006_job_claims_and_lifecycle
 Revises: 0005_rls_and_roles
 Create Date: 2026-12-21 18:00:00.000000
 """
-import sqlalchemy as sa
-
 from alembic import op
+import sqlalchemy as sa
 
 
 revision = "0006_job_claims_and_lifecycle"

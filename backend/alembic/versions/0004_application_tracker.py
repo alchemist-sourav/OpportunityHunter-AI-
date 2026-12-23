@@ -8,7 +8,6 @@ import sqlalchemy as sa
 
 from alembic import op
 
-
 revision = "0004_application_tracker"
 down_revision = "0003_opportunities"
 branch_labels = None

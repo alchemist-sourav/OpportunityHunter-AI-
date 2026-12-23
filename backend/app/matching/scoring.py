@@ -255,7 +255,8 @@ def calculate_skill_match_score(skill_result: Any) -> float:
     required_weight = 0.7
     preferred_weight = 0.3
     score = (
-        skill_result.required_coverage * 0.7 + skill_result.preferred_coverage * 0.3
+        skill_result.required_coverage * required_weight
+        + skill_result.preferred_coverage * preferred_weight
     ) * 100
     return round(min(score, 100), 1)
 

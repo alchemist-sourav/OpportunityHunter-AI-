@@ -73,7 +73,6 @@ def match_location(
     opp_loc = normalize_location(opportunity_location) if opportunity_location else None
 
     # Normalize remote preferences
-    user_remote = (user_remote_preference or "no_preference").lower()
     opp_remote = (opportunity_remote_preference or "no_preference").lower()
 
     # Check location match

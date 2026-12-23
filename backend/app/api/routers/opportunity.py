@@ -10,15 +10,16 @@ from app.database.engine import get_session
 from app.schemas.opportunity import (
     OpportunityExtractRequest,
     OpportunityExtractResponse,
-    OpportunityListResponse,
     OpportunityListItem,
+    OpportunityListResponse,
     OpportunityResponse,
     OpportunitySourceResponse,
     OpportunitySourcesResponse,
     OpportunityVerifyRequest,
     OpportunityVerifyResponse,
 )
-from app.services import extraction_orchestrator
+from app.scrapers.verification_service import VerificationOrchestrator
+from app.services.extraction_orchestrator import ExtractionOrchestrator
 
 router = APIRouter(prefix="/opportunities", tags=["opportunities"])
 
@@ -39,6 +40,7 @@ def toggle_opportunity_public(
     opportunity = session.get(Opportunity, opportunity_id)
     if not opportunity:
         from fastapi import HTTPException
+
         raise HTTPException(status_code=404, detail="Opportunity not found")
 
     # Check user ownership via opportunity sources
@@ -50,6 +52,7 @@ def toggle_opportunity_public(
     )
     if not has_access:
         from fastapi import HTTPException
+
         raise HTTPException(
             status_code=403, detail="Not authorized to modify this opportunity"
         )
@@ -78,13 +81,25 @@ def toggle_opportunity_public(
 def list_opportunities(
     user: AuthenticatedUser,
     session: Session,
-    category: str | None = Query(default=None, description="Filter by opportunity type"),
-    verification_status: str | None = Query(default=None, description="Filter by verification status"),
-    source_domain: str | None = Query(default=None, description="Filter by source domain"),
+    category: str | None = Query(
+        default=None, description="Filter by opportunity type"
+    ),
+    verification_status: str | None = Query(
+        default=None, description="Filter by verification status"
+    ),
+    source_domain: str | None = Query(
+        default=None, description="Filter by source domain"
+    ),
     location: str | None = Query(default=None, description="Filter by location"),
-    remote_preference: str | None = Query(default=None, description="Filter by remote preference"),
-    skills: str | None = Query(default=None, description="Comma-separated skills to filter"),
-    search: str | None = Query(default=None, description="Search in title, company, description"),
+    remote_preference: str | None = Query(
+        default=None, description="Filter by remote preference"
+    ),
+    skills: str | None = Query(
+        default=None, description="Comma-separated skills to filter"
+    ),
+    search: str | None = Query(
+        default=None, description="Search in title, company, description"
+    ),
     is_public: bool | None = Query(default=None, description="Filter public/private"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -116,14 +131,21 @@ def list_opportunities(
     if search:
         search_term = f"%{search}%"
         stmt = stmt.where(
-            Opportunity.title.ilike(search_term) |
-            Opportunity.company_name.ilike(search_term) |
-            Opportunity.description.ilike(search_term)
+            Opportunity.title.ilike(search_term)
+            | Opportunity.company_name.ilike(search_term)
+            | Opportunity.description.ilike(search_term)
         )
     if is_public is not None:
         stmt = stmt.where(Opportunity.is_public == is_public)
 
-    total = session.scalar(select(func.count()).select_from(Opportunity).where(stmt.whereclause if stmt.whereclause is not None else True)) or 0
+    total = (
+        session.scalar(
+            select(func.count())
+            .select_from(Opportunity)
+            .where(stmt.whereclause if stmt.whereclause is not None else True)
+        )
+        or 0
+    )
 
     stmt = stmt.order_by(desc(Opportunity.created_at)).limit(limit).offset(offset)
     opportunities = session.scalars(stmt).all()
@@ -161,22 +183,33 @@ def get_opportunity(
     session: Session,
 ) -> OpportunityResponse:
     from app.models.opportunity_models import Opportunity, OpportunitySource
-    stmt = select(Opportunity).options(selectinload(Opportunity.sources)).where(Opportunity.id == opportunity_id)
+
+    stmt = (
+        select(Opportunity)
+        .options(selectinload(Opportunity.sources))
+        .where(Opportunity.id == opportunity_id)
+    )
     opportunity = session.scalar(stmt)
     if not opportunity:
         from app.core.exceptions import AppException
-        raise AppException("Opportunity not found", status_code=404, error_code="opportunity_not_found")
+
+        raise AppException(
+            "Opportunity not found", status_code=404, error_code="opportunity_not_found"
+        )
 
     if not opportunity.is_public:
-        owned = session.scalar(select(OpportunitySource.id).where(
-            OpportunitySource.opportunity_id == opportunity_id,
-            OpportunitySource.user_id == user.user_id,
-        ))
+        owned = session.scalar(
+            select(OpportunitySource.id).where(
+                OpportunitySource.opportunity_id == opportunity_id,
+                OpportunitySource.user_id == user.user_id,
+            )
+        )
         if not owned:
             from app.core.exceptions import ForbiddenError
+
             raise ForbiddenError("Access denied")
 
-    return OpportunityResponse.from_attributes(opportunity)
+    return OpportunityResponse.model_validate(opportunity)
 
 
 @router.post("/extract/{job_id}", response_model=OpportunityExtractResponse)
@@ -186,7 +219,7 @@ def extract_from_discovery_job(
     user: AuthenticatedUser,
     session: Session,
 ) -> OpportunityExtractResponse:
-    result = extraction_orchestrator.extract_from_job(
+    result = ExtractionOrchestrator().extract_from_job(
         job_id=job_id,
         user_id=user.user_id,
         result_indices=payload.result_indices,
@@ -205,24 +238,31 @@ async def verify_opportunity(
     user: AuthenticatedUser,
     session: Session,
 ) -> OpportunityVerifyResponse:
-    from app.services import extraction_orchestrator as eo
     from app.models.opportunity_models import Opportunity, OpportunitySource
 
     opportunity = session.get(Opportunity, opportunity_id)
     if not opportunity:
         from app.core.exceptions import AppException
-        raise AppException("Opportunity not found", status_code=404, error_code="opportunity_not_found")
+
+        raise AppException(
+            "Opportunity not found", status_code=404, error_code="opportunity_not_found"
+        )
 
     if not opportunity.is_public:
-        owned = session.scalar(select(OpportunitySource.id).where(
-            OpportunitySource.opportunity_id == opportunity_id,
-            OpportunitySource.user_id == user.user_id,
-        ))
+        owned = session.scalar(
+            select(OpportunitySource.id).where(
+                OpportunitySource.opportunity_id == opportunity_id,
+                OpportunitySource.user_id == user.user_id,
+            )
+        )
         if not owned:
             from app.core.exceptions import ForbiddenError
+
             raise ForbiddenError("Access denied")
 
-    verified_opp = await eo.VerificationOrchestrator(session_factory=lambda: session).verify_opportunity(opportunity_id)
+    verified_opp = await VerificationOrchestrator(
+        session_factory=lambda: session
+    ).verify_opportunity(opportunity_id)
     if verified_opp:
         return OpportunityVerifyResponse(
             verified={opportunity_id: verified_opp.verification_status.value},
@@ -241,27 +281,44 @@ async def batch_verify_opportunities(
     user: AuthenticatedUser,
     session: Session,
 ) -> OpportunityVerifyResponse:
-    from app.services import extraction_orchestrator as eo
     from app.models.opportunity_models import Opportunity, OpportunitySource
 
     opp_ids = payload.opportunity_ids
     if not opp_ids:
-        owned_ids = select(OpportunitySource.opportunity_id).where(OpportunitySource.user_id == user.user_id)
-        stmt = select(Opportunity.id).where(
-            Opportunity.verification_status == "unverified",
-            (Opportunity.is_public.is_(True)) | (Opportunity.id.in_(owned_ids)),
-        ).limit(50)
+        owned_ids = select(OpportunitySource.opportunity_id).where(
+            OpportunitySource.user_id == user.user_id
+        )
+        stmt = (
+            select(Opportunity.id)
+            .where(
+                Opportunity.verification_status == "unverified",
+                (Opportunity.is_public.is_(True)) | (Opportunity.id.in_(owned_ids)),
+            )
+            .limit(50)
+        )
         opp_ids = [str(row[0]) for row in session.execute(stmt).all()]
 
     if opp_ids:
-        owned_ids = select(OpportunitySource.opportunity_id).where(OpportunitySource.user_id == user.user_id)
-        allowed_ids = set(session.scalars(select(Opportunity.id).where(
-            Opportunity.id.in_(opp_ids),
-            (Opportunity.is_public.is_(True)) | (Opportunity.id.in_(owned_ids)),
-        )).all())
-        opp_ids = [opportunity_id for opportunity_id in opp_ids if opportunity_id in allowed_ids]
+        owned_ids = select(OpportunitySource.opportunity_id).where(
+            OpportunitySource.user_id == user.user_id
+        )
+        allowed_ids = set(
+            session.scalars(
+                select(Opportunity.id).where(
+                    Opportunity.id.in_(opp_ids),
+                    (Opportunity.is_public.is_(True)) | (Opportunity.id.in_(owned_ids)),
+                )
+            ).all()
+        )
+        opp_ids = [
+            opportunity_id
+            for opportunity_id in opp_ids
+            if opportunity_id in allowed_ids
+        ]
 
-    verified = await eo.VerificationOrchestrator(session_factory=lambda: session).batch_verify(opp_ids)
+    verified = await VerificationOrchestrator(
+        session_factory=lambda: session
+    ).batch_verify(opp_ids)
     return OpportunityVerifyResponse(
         verified={k: v.value for k, v in verified.items()},
         errors=[],
@@ -279,22 +336,30 @@ def get_opportunity_sources(
     opportunity = session.get(Opportunity, opportunity_id)
     if not opportunity:
         from app.core.exceptions import AppException
-        raise AppException("Opportunity not found", status_code=404, error_code="opportunity_not_found")
+
+        raise AppException(
+            "Opportunity not found", status_code=404, error_code="opportunity_not_found"
+        )
 
     if not opportunity.is_public:
-        owned = session.scalar(select(OpportunitySource.id).where(
-            OpportunitySource.opportunity_id == opportunity_id,
-            OpportunitySource.user_id == user.user_id,
-        ))
+        owned = session.scalar(
+            select(OpportunitySource.id).where(
+                OpportunitySource.opportunity_id == opportunity_id,
+                OpportunitySource.user_id == user.user_id,
+            )
+        )
         if not owned:
             from app.core.exceptions import ForbiddenError
+
             raise ForbiddenError("Access denied")
 
     sources = session.scalars(
-        select(OpportunitySource).where(OpportunitySource.opportunity_id == opportunity_id)
+        select(OpportunitySource).where(
+            OpportunitySource.opportunity_id == opportunity_id
+        )
     ).all()
 
     return OpportunitySourcesResponse(
         opportunity_id=opportunity_id,
-        sources=[OpportunitySourceResponse.from_attributes(s) for s in sources],
+        sources=[OpportunitySourceResponse.model_validate(s) for s in sources],
     )

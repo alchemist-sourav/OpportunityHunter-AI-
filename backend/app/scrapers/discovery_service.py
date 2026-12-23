@@ -5,7 +5,8 @@ import math
 import re
 import time
 from collections.abc import Callable
-from datetime import datetime, timezone
+from contextlib import nullcontext
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -19,14 +20,12 @@ from app.database.engine import get_session_factory
 from app.models.discovery_models import DiscoveryJob
 from app.scrapers import sources
 from app.scrapers.firecrawl_client import (
-    CRAWL_COMPLETED,
-    CRAWL_FAILED,
     CRAWL_CANCELLED,
     CrawlStatus,
+    FirecrawlAuthError,
     FirecrawlClient,
     FirecrawlError,
     FirecrawlRateLimitError,
-    FirecrawlAuthError,
     client_from_settings,
 )
 from app.services.credential_service import get_firecrawl_credential
@@ -48,7 +47,9 @@ def _relevance_tokens(keywords: str, skills: list[str]) -> set[str]:
     return {token for token in tokens if len(token) >= 3}
 
 
-def _keyword_relevance(title: str, url: str, snippet: str, tokens: set[str]) -> tuple[bool, int]:
+def _keyword_relevance(
+    title: str, url: str, snippet: str, tokens: set[str]
+) -> tuple[bool, int]:
     if not tokens:
         return True, 0
     haystack = f"{title or ''} {url or ''} {snippet}".lower()
@@ -91,44 +92,56 @@ def _result_payload(
 
 def run_discovery_job(
     job_id: str,
+    session: Session | None = None,
     client_factory: Callable[[str], FirecrawlClient] | None = None,
-    session_factory: Callable[[], Session] | None = None,
 ) -> None:
     """Execute a persisted discovery job inside its own database session.
 
-    Runs in a worker thread. Uses a fresh session so it can commit progress
-    independently of any request-scoped session.
+    Runs in a worker thread/process. Uses a fresh session if none is provided,
+    or the caller's session if one is passed. The caller is responsible for
+    managing the session lifecycle (commit/rollback/close) when passing a
+    session directly.
+
+    :param job_id: Persisted DiscoveryJob id.
+    :param session: Optional existing SQLAlchemy Session. If provided, the
+        function uses this session and the caller must not close it after
+        exit. If None, a new session is created via get_session_factory().
+    :param client_factory: Optional callable that returns a FirecrawlClient
+        given an API key. Defaults to client_from_settings().
     """
-    factory = session_factory or get_session_factory
-    with factory() as session:
-        job = session.get(DiscoveryJob, job_id)
-        if job is None:
-            logger.error("discovery_job_not_found job_id=%s", job_id)
-            return
-        if job.status in (STATUS_COMPLETED, STATUS_FAILED, STATUS_CANCELLED):
-            return
-        _execute_job(session, job, client_factory or client_from_settings)
+    factory = client_from_settings if client_factory is None else client_factory
 
+    # Determine the session to use
+    if session is not None:
+        # Caller-managed session: do NOT create a new one, do NOT close on exit.
+        # The caller (orchestrator) owns the transaction.
+        _session = session
+        _close_session_on_exit = False
+    else:
+        # Fresh session per execution (original behaviour)
+        _session = get_session_factory()()
+        _close_session_on_exit = True
 
-def build_client_or_fail(session: Session, user_id: str, client_factory: Callable[[str], FirecrawlClient]) -> tuple[FirecrawlClient | None, str | None]:
-    credential = get_firecrawl_credential(session, user_id)
-    if credential is None or not credential.is_active:
-        return None, DiscoveryCredentialMissingError().message
     try:
-        from app.services.credential_service import decrypt_firecrawl_credential
-
-        api_key = decrypt_firecrawl_credential(credential)
-    except Exception:
-        return None, "Stored Firecrawl credential could not be decrypted."
-    if not api_key:
-        return None, "Stored Firecrawl credential is empty."
-    return client_factory(api_key), None
+        ctx = _session if _close_session_on_exit else nullcontext(_session)
+        with ctx:
+            job = _session.get(DiscoveryJob, job_id)
+            if job is None:
+                logger.error("discovery_job_not_found job_id=%s", job_id)
+                return
+            if job.status in ("completed", "failed", "cancelled"):
+                return
+            _execute_job(_session, job, factory)
+    finally:
+        if _close_session_on_exit:
+            _session.close()
 
 
 def _fail_job(session: Session, job: DiscoveryJob, message: str) -> None:
     job.status = STATUS_FAILED
     job.error_message = message
-    job.completed_at = datetime.now(timezone.utc)
+    job.last_error = message
+    job.completed_at = datetime.now(UTC)
     session.add(job)
     session.commit()
 
@@ -136,13 +149,13 @@ def _fail_job(session: Session, job: DiscoveryJob, message: str) -> None:
 def _execute_job(
     session: Session,
     job: DiscoveryJob,
-    client_factory: Callable[[str], FirecrawlClient],
+    client: FirecrawlClient,
 ) -> None:
     from app.core.config import get_settings
 
     settings = get_settings()
 
-    client, error = build_client_or_fail(session, job.user_id, client_factory)
+    client, error = build_client_or_fail(session, job.user_id, client)
     if client is None:
         _fail_job(session, job, error or "Firecrawl credential is unavailable.")
         return
@@ -150,7 +163,6 @@ def _execute_job(
     try:
         with client:
             job.status = STATUS_RUNNING
-            job.cancel_requested = False
             session.commit()
 
             results: list[dict[str, Any]] = []
@@ -158,7 +170,9 @@ def _execute_job(
             max_bytes = settings.discovery_max_response_bytes
             tokens = _relevance_tokens(job.keywords, job.skills)
             domains = list(job.source_domains or [])
-            per_domain_limit = max(1, math.ceil(min(job.max_results, max_stored) / max(1, len(domains))))
+            per_domain_limit = max(
+                1, math.ceil(min(job.max_results, max_stored) / max(1, len(domains)))
+            )
             total_credits = 0
             total_pages_seen = 0
             completed_pages_seen = 0
@@ -172,25 +186,38 @@ def _execute_job(
                 try:
                     sources.validate_public_url(seed)
                 except DiscoveryInvalidUrlError as exc:
-                    logger.warning("discovery_skip_domain domain=%s reason=%s", domain, exc.message)
+                    logger.warning(
+                        "discovery_skip_domain domain=%s reason=%s", domain, exc.message
+                    )
                     continue
 
                 try:
-                    crawl = client.start_crawl(seed, limit=per_domain_limit, max_depth=2)
+                    crawl = client.start_crawl(
+                        seed, limit=per_domain_limit, max_depth=2
+                    )
                 except FirecrawlAuthError:
                     _fail_job(session, job, "Firecrawl rejected the API key.")
                     return
                 except FirecrawlRateLimitError:
-                    _fail_job(session, job, "Firecrawl rate limit was exceeded.")
-                    return
+                    raise
                 except FirecrawlError as exc:
-                    logger.warning("discovery_crawl_start_failed domain=%s code=%s", domain, exc.error_code)
+                    logger.warning(
+                        "discovery_crawl_start_failed domain=%s code=%s",
+                        domain,
+                        exc.error_code,
+                    )
                     continue
 
                 job.external_job_id = crawl.id
                 session.commit()
 
-                status = _poll_crawl(client, crawl.id, poll_interval=poll, max_wait=max_wait, cancelled=lambda: job.cancel_requested)
+                status = _poll_crawl(
+                    client,
+                    crawl.id,
+                    poll_interval=poll,
+                    max_wait=max_wait,
+                    cancelled=lambda: job.cancel_requested,
+                )
                 if status is None:
                     continue  # timed out; per-domain skip, kept running overall
 
@@ -205,9 +232,14 @@ def _execute_job(
                     try:
                         sources.validate_public_url(doc.final_url)
                     except DiscoveryInvalidUrlError:
-                        logger.info("discovery_drop_url reason=pinned_private_state url=%s", doc.final_url[:120])
+                        logger.info(
+                            "discovery_drop_url reason=pinned_private_state url=%s",
+                            doc.final_url[:120],
+                        )
                         continue
-                    relevant, found = _keyword_relevance(doc.title, doc.final_url, doc.markdown, tokens)
+                    relevant, found = _keyword_relevance(
+                        doc.title, doc.final_url, doc.markdown, tokens
+                    )
                     results.append(
                         _result_payload(
                             index=len(results),
@@ -231,7 +263,7 @@ def _execute_job(
             job.results = results
             job.total_pages = total_pages_seen
             job.completed_pages = completed_pages_seen
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(UTC)
             if job.status == STATUS_CANCELLED or job.cancel_requested:
                 job.status = STATUS_CANCELLED
                 job.cancel_requested = True
@@ -239,11 +271,34 @@ def _execute_job(
                 return
             job.status = STATUS_COMPLETED
             session.commit()
-    except DiscoveryTimeoutError:
-        _fail_job(session, job, "Discovery exceeded the allowable wait time.")
-    except Exception as exc:
+    except (DiscoveryTimeoutError, FirecrawlRateLimitError):
+        raise
+    except (TimeoutError, ConnectionError, OSError):
+        raise
+    except Exception:
         logger.exception("discovery_job_unexpected job_id=%s", job.id)
-        _fail_job(session, job, "Discovery failed unexpectedly. Details are hidden from the client.")
+        _fail_job(
+            session,
+            job,
+            "Discovery failed unexpectedly. Details are hidden from the client.",
+        )
+
+
+def build_client_or_fail(
+    session: Session, user_id: str, client_factory: Callable[[str], FirecrawlClient]
+) -> tuple[FirecrawlClient | None, str | None]:
+    credential = get_firecrawl_credential(session, user_id)
+    if credential is None or not credential.is_active:
+        return None, DiscoveryCredentialMissingError().message
+    try:
+        from app.services.credential_service import decrypt_firecrawl_credential
+
+        api_key = decrypt_firecrawl_credential(credential)
+    except Exception:
+        return None, "Stored Firecrawl credential could not be decrypted."
+    if not api_key:
+        return None, "Stored Firecrawl credential is empty."
+    return client_factory(api_key), None
 
 
 def _poll_crawl(

@@ -1,12 +1,17 @@
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.models.user_models import UserProfile
 from app.schemas.profile import ProfileCreate, ProfileUpdate
 
-_LIST_FIELDS = ("skills", "preferred_job_roles", "preferred_opportunity_types", "preferred_locations")
+_LIST_FIELDS = (
+    "skills",
+    "preferred_job_roles",
+    "preferred_opportunity_types",
+    "preferred_locations",
+)
 _STR_FIELDS = ("full_name", "experience_level", "remote_preference")
 
 
@@ -23,7 +28,9 @@ def create_profile(session: Session, user_id: str, data: ProfileCreate) -> UserP
     return profile
 
 
-def update_profile(session: Session, profile: UserProfile, data: ProfileUpdate) -> UserProfile:
+def update_profile(
+    session: Session, profile: UserProfile, data: ProfileUpdate
+) -> UserProfile:
     for field in _LIST_FIELDS + _STR_FIELDS:
         value = getattr(data, field)
         if value is not None:
@@ -57,5 +64,13 @@ def profile_to_response(profile: UserProfile) -> dict[str, Any]:
 
 
 def apply_create_to_model(profile: UserProfile, data: ProfileCreate) -> None:
-    for field in ("full_name", "skills", "experience_level", "preferred_job_roles", "preferred_opportunity_types", "preferred_locations", "remote_preference"):
+    for field in (
+        "full_name",
+        "skills",
+        "experience_level",
+        "preferred_job_roles",
+        "preferred_opportunity_types",
+        "preferred_locations",
+        "remote_preference",
+    ):
         setattr(profile, field, getattr(data, field))

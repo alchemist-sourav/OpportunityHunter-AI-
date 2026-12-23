@@ -10,6 +10,7 @@ EXPERIENCE_RANK = {level: i for i, level in enumerate(EXPERIENCE_LEVELS)}
 @dataclass
 class ExperienceMatchResult:
     """Result of experience level matching."""
+
     user_level: str | None
     required_level: str | None
     is_compatible: bool
@@ -34,7 +35,7 @@ def match_experience(
 ) -> ExperienceMatchResult:
     """
     Match user experience level against required experience level.
-    
+
     Rules:
     - If required is None, compatible (no requirement)
     - If user is None, unknown - neutral compatibility
@@ -46,7 +47,7 @@ def match_experience(
     """
     user_rank = get_experience_rank(user_level)
     required_rank = get_experience_rank(required_level)
-    
+
     # No requirement specified
     if required_rank is None:
         return ExperienceMatchResult(
@@ -59,7 +60,7 @@ def match_experience(
             is_overqualified=False,
             is_underqualified=False,
         )
-    
+
     # User level unknown
     if user_rank is None:
         return ExperienceMatchResult(
@@ -72,9 +73,9 @@ def match_experience(
             is_overqualified=False,
             is_underqualified=False,
         )
-    
+
     diff = user_rank - required_rank
-    
+
     if diff == 0:
         # Exact match
         return ExperienceMatchResult(

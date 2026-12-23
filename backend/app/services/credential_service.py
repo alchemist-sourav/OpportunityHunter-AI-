@@ -25,7 +25,9 @@ def validate_firecrawl_api_key(api_key: str, live: bool = False) -> str:
     if len(key) > 255:
         raise CredentialValidationError("Firecrawl API key is too long.")
     if any(character.isspace() for character in key):
-        raise CredentialValidationError("Firecrawl API key must not contain whitespace.")
+        raise CredentialValidationError(
+            "Firecrawl API key must not contain whitespace."
+        )
     if not live:
         return "format_valid"
 
@@ -45,11 +47,15 @@ def validate_firecrawl_api_key(api_key: str, live: bool = False) -> str:
     return "unverified"
 
 
-def save_firecrawl_credential(session: Session, user_id: str, api_key: str) -> tuple[UserApiCredential, str]:
+def save_firecrawl_credential(
+    session: Session, user_id: str, api_key: str
+) -> tuple[UserApiCredential, str]:
     settings = get_settings()
+    validation = validate_firecrawl_api_key(
+        api_key, live=settings.firecrawl_validate_live
+    )
     encryption = EncryptionService.from_settings()
     encrypted = encryption.encrypt(api_key, _associated_data(user_id))
-    validation = validate_firecrawl_api_key(api_key, live=settings.firecrawl_validate_live)
 
     statement = select(UserApiCredential).where(
         UserApiCredential.user_id == user_id,
@@ -82,7 +88,9 @@ def save_firecrawl_credential(session: Session, user_id: str, api_key: str) -> t
     return credential, validation
 
 
-def get_firecrawl_credential(session: Session, user_id: str) -> UserApiCredential | None:
+def get_firecrawl_credential(
+    session: Session, user_id: str
+) -> UserApiCredential | None:
     return session.get(UserApiCredential, (user_id, PROVIDER_FIRECRAWL))
 
 
@@ -125,5 +133,7 @@ def credential_to_status(credential: UserApiCredential | None) -> dict[str, Any]
         "configured": credential.is_active,
         "algorithm": credential.algorithm,
         "key_version": credential.key_version,
-        "updated_at": credential.updated_at.isoformat() if credential.updated_at else None,
+        "updated_at": credential.updated_at.isoformat()
+        if credential.updated_at
+        else None,
     }

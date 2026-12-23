@@ -20,7 +20,9 @@ class FirecrawlError(Exception):
 
     error_code = "firecrawl_error"
 
-    def __init__(self, message: str, status_code: int | None = None, code: str | None = None) -> None:
+    def __init__(
+        self, message: str, status_code: int | None = None, code: str | None = None
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
@@ -138,7 +140,7 @@ class FirecrawlClient:
     def close(self) -> None:
         self._client.close()
 
-    def __enter__(self) -> "FirecrawlClient":
+    def __enter__(self) -> FirecrawlClient:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -154,11 +156,25 @@ class FirecrawlClient:
             try:
                 response = self._client.request(method, url, **kwargs)
             except httpx.TimeoutException as exc:
-                last_error = FirecrawlTimeoutError("Firecrawl request timed out.", status_code=exc.__class__)
-                logger.info("firecrawl_timeout method=%s path=%s attempt=%s", method, path, attempt + 1)
+                last_error = FirecrawlTimeoutError(
+                    "Firecrawl request timed out.", status_code=exc.__class__
+                )
+                logger.info(
+                    "firecrawl_timeout method=%s path=%s attempt=%s",
+                    method,
+                    path,
+                    attempt + 1,
+                )
             except httpx.HTTPError as exc:
-                last_error = FirecrawlNetworkError(f"Firecrawl request failed: {exc.__class__.__name__}.")
-                logger.info("firecrawl_network_error method=%s path=%s attempt=%s", method, path, attempt + 1)
+                last_error = FirecrawlNetworkError(
+                    f"Firecrawl request failed: {exc.__class__.__name__}."
+                )
+                logger.info(
+                    "firecrawl_network_error method=%s path=%s attempt=%s",
+                    method,
+                    path,
+                    attempt + 1,
+                )
             else:
                 error = self._map_error(response)
                 if error is None:
@@ -166,7 +182,13 @@ class FirecrawlClient:
                 last_error = error
                 if not self._is_retryable(error):
                     raise error
-                logger.info("firecrawl_retry method=%s path=%s status=%s attempt=%s", method, path, response.status_code, attempt + 1)
+                logger.info(
+                    "firecrawl_retry method=%s path=%s status=%s attempt=%s",
+                    method,
+                    path,
+                    response.status_code,
+                    attempt + 1,
+                )
             if attempt < attempts - 1:
                 time.sleep(0.5 * (2**attempt))
         assert last_error is not None
@@ -174,14 +196,20 @@ class FirecrawlClient:
 
     @staticmethod
     def _is_retryable(error: FirecrawlError) -> bool:
-        return isinstance(error, (FirecrawlServerError, FirecrawlTimeoutError, FirecrawlNetworkError))
+        return isinstance(
+            error, (FirecrawlServerError, FirecrawlTimeoutError, FirecrawlNetworkError)
+        )
 
     @staticmethod
     def _map_error(response: httpx.Response) -> FirecrawlError | None:
         if 200 <= response.status_code < 300:
             return None
         body = _json_body(response)
-        message = body.get("error") or body.get("message") or f"Firecrawl returned HTTP {response.status_code}."
+        message = (
+            body.get("error")
+            or body.get("message")
+            or f"Firecrawl returned HTTP {response.status_code}."
+        )
         code = body.get("code")
         if response.status_code in (401, 403):
             return FirecrawlAuthError(message, response.status_code, code)
@@ -203,7 +231,11 @@ class FirecrawlClient:
         response = self._request(
             "POST",
             "/v2/scrape",
-            json={"url": url, "formats": formats or ["markdown"], "onlyMainContent": True},
+            json={
+                "url": url,
+                "formats": formats or ["markdown"],
+                "onlyMainContent": True,
+            },
         )
         payload = response.json()
         data = payload.get("data") or {}

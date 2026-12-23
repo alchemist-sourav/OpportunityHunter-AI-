@@ -25,7 +25,9 @@ def get_profile(user: AuthenticatedUser, session: Session) -> ProfileResponse:
 
 
 @router.post("", response_model=ProfileResponse, status_code=201)
-def create_profile(payload: ProfileCreate, user: AuthenticatedUser, session: Session) -> ProfileResponse:
+def create_profile(
+    payload: ProfileCreate, user: AuthenticatedUser, session: Session
+) -> ProfileResponse:
     existing = profile_service.get_profile(session, user.user_id)
     if existing is not None:
         profile_service.apply_create_to_model(existing, payload)
@@ -37,7 +39,9 @@ def create_profile(payload: ProfileCreate, user: AuthenticatedUser, session: Ses
 
 
 @router.patch("", response_model=ProfileResponse)
-def update_profile(payload: ProfileUpdate, user: AuthenticatedUser, session: Session) -> ProfileResponse:
+def update_profile(
+    payload: ProfileUpdate, user: AuthenticatedUser, session: Session
+) -> ProfileResponse:
     profile = profile_service.get_profile(session, user.user_id)
     if profile is None:
         raise ProfileNotFoundError()

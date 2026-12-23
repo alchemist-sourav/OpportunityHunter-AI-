@@ -1,6 +1,16 @@
 from fastapi import APIRouter
 
-from app.api.routers import auth, credentials, discovery, health, matching, opportunity, profile, public_opportunities, application
+from app.api.routers import (
+    application,
+    auth,
+    credentials,
+    discovery,
+    health,
+    matching,
+    opportunity,
+    profile,
+    public_opportunities,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)

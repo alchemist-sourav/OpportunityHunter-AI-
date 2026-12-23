@@ -7,13 +7,13 @@ from app.api.dependencies import get_current_user
 from app.core.exceptions import ForbiddenError
 from app.core.security import AuthUser
 from app.database.engine import get_session
+from app.matching.matching_service import get_matching_service
 from app.schemas.matching import (
     MatchDetailResponse,
-    MatchingRecommendationsResponse,
     MatchingRecalculateResponse,
+    MatchingRecommendationsResponse,
     RecalculateRequest,
 )
-from app.matching.matching_service import get_matching_service
 
 router = APIRouter(prefix="/matching", tags=["matching"])
 
@@ -79,7 +79,9 @@ def get_opportunity_match(
     if not match:
         from app.core.exceptions import AppException
 
-        raise AppException("Match not found", status_code=404, error_code="match_not_found")
+        raise AppException(
+            "Match not found", status_code=404, error_code="match_not_found"
+        )
     return match
 
 

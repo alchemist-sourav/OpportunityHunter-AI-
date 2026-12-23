@@ -1,6 +1,5 @@
-from enum import Enum
 from datetime import datetime
-from typing import Any
+from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,15 +17,28 @@ class ApplicationStatus(str, Enum):
 
 class ApplicationCreate(BaseModel):
     opportunity_id: str
-    status: ApplicationStatus | None = Field(default=ApplicationStatus.INTERESTED, description="Initial status when saving an opportunity")
-    notes: str | None = Field(default=None, description="Optional notes about the application")
-    deadline: datetime | None = Field(default=None, description="Application deadline date")
+    status: ApplicationStatus | None = Field(
+        default=ApplicationStatus.INTERESTED,
+        description="Initial status when saving an opportunity",
+    )
+    notes: str | None = Field(
+        default=None, description="Optional notes about the application"
+    )
+    deadline: datetime | None = Field(
+        default=None, description="Application deadline date"
+    )
 
 
 class ApplicationUpdate(BaseModel):
-    status: ApplicationStatus | None = Field(default=None, description="Update the application status")
-    notes: str | None = Field(default=None, description="Update notes about the application")
-    deadline: datetime | None = Field(default=None, description="Update the application deadline")
+    status: ApplicationStatus | None = Field(
+        default=None, description="Update the application status"
+    )
+    notes: str | None = Field(
+        default=None, description="Update notes about the application"
+    )
+    deadline: datetime | None = Field(
+        default=None, description="Update the application deadline"
+    )
 
 
 class ApplicationResponse(BaseModel):

@@ -1,6 +1,5 @@
 from functools import lru_cache
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +23,21 @@ class Settings(BaseSettings):
     database_max_overflow: int = 10
 
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    # Rate limiting configuration
+    rate_limit_default_limit: int = 100
+    rate_limit_default_window: int = 60
+    # Anonymous public API limits (per IP)
+    anon_rate_limit: int = 200
+    anon_rate_limit_window: int = 60
+    # Authenticated API limits (per user)
+    auth_rate_limit: int = 500
+    auth_rate_limit_window: int = 60
+    # Auth endpoint brute-force protection
+    auth_endpoint_rate_limit: int = 10
+    auth_endpoint_rate_limit_window: int = 60
+    # Redis connection URL (optional; if not set, local in-memory limiter used)
+    redis_url: str | None = None
 
     supabase_url: str | None = None
     supabase_anon_key: str | None = None
@@ -59,13 +73,26 @@ class Settings(BaseSettings):
     discovery_max_stored_results: int = 60
     discovery_max_retries: int = 2
 
+    # ── Discovery worker (M3 durable background jobs) ─────────────────────
+    # Independent process that claims and executes discovery jobs from PostgreSQL.
+    discovery_worker_id: str | None = None
+    discovery_poll_interval_seconds: int = 5
+    discovery_worker_concurrency: int = 1  # Enforced to 1; parallelism via multiple worker processes
+    discovery_shutdown_grace_seconds: int = 30
+
     @property
     def supported_domain_list(self) -> list[str]:
-        return [domain.strip().lower().lstrip(".") for domain in self.discovery_supported_domains.split(",") if domain.strip()]
+        return [
+            domain.strip().lower().lstrip(".")
+            for domain in self.discovery_supported_domains.split(",")
+            if domain.strip()
+        ]
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [
+            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
+        ]
 
 
 @lru_cache

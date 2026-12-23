@@ -26,7 +26,9 @@ class DatabaseNotConfiguredError(AppException):
     error_code = "database_not_configured"
 
     def __init__(self) -> None:
-        super().__init__("Database connection is not configured. Set DATABASE_URL to use this endpoint.")
+        super().__init__(
+            "Database connection is not configured. Set DATABASE_URL to use this endpoint."
+        )
 
 
 class CredentialStoreNotAvailableError(AppException):
@@ -34,7 +36,9 @@ class CredentialStoreNotAvailableError(AppException):
     error_code = "credential_store_not_available"
 
     def __init__(self) -> None:
-        super().__init__("Per-user credential storage is available via /api/v1/credentials/firecrawl.")
+        super().__init__(
+            "Per-user credential storage is available via /api/v1/credentials/firecrawl."
+        )
 
 
 class AuthenticationNotConfiguredError(AppException):
@@ -42,7 +46,9 @@ class AuthenticationNotConfiguredError(AppException):
     error_code = "authentication_not_configured"
 
     def __init__(self, message: str | None = None) -> None:
-        super().__init__(message or "Supabase JWT verification is not configured on the server.")
+        super().__init__(
+            message or "Supabase JWT verification is not configured on the server."
+        )
 
 
 class AuthenticationError(AppException):
@@ -75,14 +81,18 @@ class InvalidIssuerError(AuthenticationError):
     error_code = "invalid_issuer"
 
     def __init__(self, message: str | None = None) -> None:
-        super().__init__(message or "Token issuer does not match the configured Supabase issuer.")
+        super().__init__(
+            message or "Token issuer does not match the configured Supabase issuer."
+        )
 
 
 class InvalidAudienceError(AuthenticationError):
     error_code = "invalid_audience"
 
     def __init__(self, message: str | None = None) -> None:
-        super().__init__(message or "Token audience does not match the configured audience.")
+        super().__init__(
+            message or "Token audience does not match the configured audience."
+        )
 
 
 class ForbiddenError(AppException):
@@ -110,7 +120,10 @@ class EncryptionKeyNotConfiguredError(AppException):
     status_code = 503
     error_code = "encryption_key_not_configured"
 
-    def __init__(self, message: str = "Credential encryption key is not configured. Set FIRECRAWL_ENCRYPTION_KEY.") -> None:
+    def __init__(
+        self,
+        message: str = "Credential encryption key is not configured. Set FIRECRAWL_ENCRYPTION_KEY.",
+    ) -> None:
         super().__init__(message)
 
 
@@ -119,7 +132,9 @@ class CredentialDecryptionError(AppException):
     error_code = "credential_decryption_failed"
 
     def __init__(self) -> None:
-        super().__init__("Stored credential could not be decrypted. It may have been encrypted with a different key.")
+        super().__init__(
+            "Stored credential could not be decrypted. It may have been encrypted with a different key."
+        )
 
 
 class CredentialValidationError(AppException):
@@ -140,12 +155,22 @@ class DiscoveryJobNotFoundError(AppException):
         super().__init__("Discovery job was not found.")
 
 
+class DiscoveryJobStaleError(AppException):
+    status_code = 409
+    error_code = "discovery_job_stale"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
 class DiscoveryCredentialMissingError(AppException):
     status_code = 503
     error_code = "discovery_credential_missing"
 
     def __init__(self) -> None:
-        super().__init__("No Firecrawl credential is configured. Add one in Settings first.")
+        super().__init__(
+            "No Firecrawl credential is configured. Add one in Settings first."
+        )
 
 
 class DiscoveryConcurrencyLimitError(AppException):
@@ -153,7 +178,9 @@ class DiscoveryConcurrencyLimitError(AppException):
     error_code = "discovery_concurrency_limit"
 
     def __init__(self, message: str | None = None) -> None:
-        super().__init__(message or "You already have the maximum number of active discovery jobs.")
+        super().__init__(
+            message or "You already have the maximum number of active discovery jobs."
+        )
 
 
 class DiscoveryQuotaExceededError(AppException):
@@ -185,7 +212,9 @@ class DiscoveryBadCredentialError(AppException):
     error_code = "discovery_bad_credential"
 
     def __init__(self, message: str | None = None) -> None:
-        super().__init__(message or "The Firecrawl API key was rejected. Re-check your credential.")
+        super().__init__(
+            message or "The Firecrawl API key was rejected. Re-check your credential."
+        )
 
 
 class DiscoveryRateLimitError(AppException):
@@ -193,7 +222,9 @@ class DiscoveryRateLimitError(AppException):
     error_code = "discovery_rate_limited"
 
     def __init__(self, message: str | None = None) -> None:
-        super().__init__(message or "Firecrawl rate limit was exceeded. Try again later.")
+        super().__init__(
+            message or "Firecrawl rate limit was exceeded. Try again later."
+        )
 
 
 class DiscoveryTimeoutError(AppException):

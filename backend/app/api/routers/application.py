@@ -1,22 +1,21 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.core.security import AuthUser
 from app.database.engine import get_session
+from app.models.opportunity_models import Opportunity
 from app.schemas.application import (
     ApplicationCreate,
-    ApplicationUpdate,
-    ApplicationResponse,
     ApplicationListItem,
     ApplicationListResponse,
-    ApplicationStatus,
+    ApplicationOpportunitySummary,
+    ApplicationResponse,
+    ApplicationUpdate,
 )
 from app.services import application_service
-from app.models.opportunity_models import Opportunity
-from app.schemas.application import ApplicationOpportunitySummary
 
 router = APIRouter(prefix="/applications", tags=["applications"])
 
@@ -56,7 +55,9 @@ def create_application(
 def list_applications(
     user: AuthenticatedUser,
     session: Session,
-    status: str | None = Query(default=None, description="Filter by application status"),
+    status: str | None = Query(
+        default=None, description="Filter by application status"
+    ),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> ApplicationListResponse:
@@ -84,13 +85,20 @@ def list_applications(
                         id=opportunity.id,
                         title=opportunity.title,
                         company_name=opportunity.company_name,
-                        opportunity_type=opportunity.opportunity_type.value if opportunity.opportunity_type else None,
+                        opportunity_type=opportunity.opportunity_type.value
+                        if opportunity.opportunity_type
+                        else None,
                         location=opportunity.location,
-                        remote_preference=opportunity.remote_preference.value if hasattr(opportunity.remote_preference, "value") else opportunity.remote_preference,
-                        verification_status=opportunity.verification_status.value if hasattr(opportunity.verification_status, "value") else opportunity.verification_status,
+                        remote_preference=opportunity.remote_preference.value
+                        if hasattr(opportunity.remote_preference, "value")
+                        else opportunity.remote_preference,
+                        verification_status=opportunity.verification_status.value
+                        if hasattr(opportunity.verification_status, "value")
+                        else opportunity.verification_status,
                         source_domain=opportunity.source_domain,
                     )
-                    if (opportunity := session.get(Opportunity, item.opportunity_id)) else None
+                    if (opportunity := session.get(Opportunity, item.opportunity_id))
+                    else None
                 ),
             )
             for item in result["items"]
@@ -114,6 +122,7 @@ def get_application(
     )
     if not application:
         from fastapi import HTTPException
+
         raise HTTPException(status_code=404, detail="Application not found")
 
     return ApplicationResponse(
@@ -147,6 +156,7 @@ def update_application(
     )
     if not application:
         from fastapi import HTTPException
+
         raise HTTPException(status_code=404, detail="Application not found")
 
     return ApplicationResponse(
@@ -176,4 +186,5 @@ def delete_application(
     )
     if not success:
         from fastapi import HTTPException
+
         raise HTTPException(status_code=404, detail="Application not found")

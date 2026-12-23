@@ -95,9 +95,13 @@ def validate_public_url(url: str) -> str:
         raise DiscoveryInvalidUrlError(f"URL '{_trim(url)}' has no host.")
     host = parsed.hostname.rstrip(".")
     if is_private_ip_literal(host):
-        raise DiscoveryInvalidUrlError(f"URL '{_trim(url)}' targets a non-public address.")
+        raise DiscoveryInvalidUrlError(
+            f"URL '{_trim(url)}' targets a non-public address."
+        )
     if hostname_resolves_to_private(host):
-        raise DiscoveryInvalidUrlError(f"URL '{_trim(url)}' resolves to a non-public address.")
+        raise DiscoveryInvalidUrlError(
+            f"URL '{_trim(url)}' resolves to a non-public address."
+        )
     if parsed.username or parsed.password:
         raise DiscoveryInvalidUrlError("URL must not contain embedded credentials.")
     return parsed.geturl()

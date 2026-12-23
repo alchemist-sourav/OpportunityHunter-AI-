@@ -14,6 +14,8 @@ def health() -> dict[str, object]:
         "version": settings.app_version,
         "environment": settings.environment,
         "database_configured": bool(settings.database_url),
-        "firecrawl_configured": bool(settings.firecrawl_api_key),  # Per-user BYOK is reported by credential status.
+        "firecrawl_configured": bool(
+            settings.firecrawl_api_key
+        ),  # Per-user BYOK is reported by credential status.
         "auth_configured": bool(settings.supabase_url),
     }

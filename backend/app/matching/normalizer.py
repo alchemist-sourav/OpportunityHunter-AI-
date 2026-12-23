@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
-
 SKILL_ALIASES: dict[str, str] = {
     # JavaScript ecosystem
     "js": "javascript",
@@ -105,33 +103,94 @@ SKILL_ALIASES: dict[str, str] = {
 
 SKILL_CATEGORIES: dict[str, set[str]] = {
     "programming_languages": {
-        "python", "javascript", "typescript", "java", "go", "rust", "c++", "c#", "ruby",
-        "php", "swift", "kotlin", "scala", "sql", "html", "css",
+        "python",
+        "javascript",
+        "typescript",
+        "java",
+        "go",
+        "rust",
+        "c++",
+        "c#",
+        "ruby",
+        "php",
+        "swift",
+        "kotlin",
+        "scala",
+        "sql",
+        "html",
+        "css",
     },
     "frameworks": {
-        "react", "vue", "angular", "svelte", "next.js", "django", "flask", "fastapi",
-        "express", "spring", "rails", "laravel", "node.js", "angular",
+        "react",
+        "vue",
+        "angular",
+        "svelte",
+        "next.js",
+        "django",
+        "flask",
+        "fastapi",
+        "express",
+        "spring",
+        "rails",
+        "laravel",
+        "node.js",
     },
     "databases": {
-        "postgresql", "mysql", "mongodb", "redis", "sqlite", "elasticsearch",
-        "dynamodb", "cassandra", "mariadb",
+        "postgresql",
+        "mysql",
+        "mongodb",
+        "redis",
+        "sqlite",
+        "elasticsearch",
+        "dynamodb",
+        "cassandra",
+        "mariadb",
     },
     "cloud": {
-        "aws", "gcp", "azure", "docker", "kubernetes", "terraform", "ansible",
+        "aws",
+        "gcp",
+        "azure",
+        "docker",
+        "kubernetes",
+        "terraform",
+        "ansible",
     },
     "ml_ai": {
-        "machine learning", "deep learning", "pytorch", "tensorflow", "scikit-learn",
-        "keras", "nlp", "computer vision", "llm", "generative ai",
+        "machine learning",
+        "deep learning",
+        "pytorch",
+        "tensorflow",
+        "scikit-learn",
+        "keras",
+        "nlp",
+        "computer vision",
+        "llm",
+        "generative ai",
     },
     "devops": {
-        "docker", "kubernetes", "terraform", "ansible", "ci/cd", "github actions",
-        "gitlab ci", "jenkins", "terraform",
+        "docker",
+        "kubernetes",
+        "terraform",
+        "ansible",
+        "ci/cd",
+        "github actions",
+        "gitlab ci",
+        "jenkins",
     },
     "testing": {
-        "jest", "pytest", "cypress", "playwright", "selenium",
+        "jest",
+        "pytest",
+        "cypress",
+        "playwright",
+        "selenium",
     },
     "soft_skills": {
-        "communication", "teamwork", "problem solving", "leadership", "agile", "scrum",
+        "communication",
+        "teamwork",
+        "problem solving",
+        "leadership",
+        "agile",
+        "scrum",
     },
 }
 
@@ -143,6 +202,7 @@ def normalize_skill(skill: str) -> str:
     skill = skill.strip().lower()
     # Remove special characters except +, #, .
     import re
+
     skill = re.sub(r"[^\w\s+#.-]", "", skill)
     skill = skill.strip()
     # Check aliases
@@ -176,7 +236,7 @@ def categorize_skills(skills: list[str]) -> dict[str, list[str]]:
     """Categorize a list of skills into their respective categories."""
     categorized: dict[str, list[str]] = {cat: [] for cat in SKILL_CATEGORIES}
     categorized["other"] = []
-    
+
     for skill in skills:
         normalized = normalize_skill(skill)
         category = get_skill_category(skill)
@@ -184,7 +244,7 @@ def categorize_skills(skills: list[str]) -> dict[str, list[str]]:
             categorized[category].append(normalized)
         else:
             categorized["other"].append(normalized)
-    
+
     # Remove empty categories
     return {k: v for k, v in categorized.items() if v}
 
@@ -192,9 +252,65 @@ def categorize_skills(skills: list[str]) -> dict[str, list[str]]:
 def extract_skill_tokens(text: str) -> set[str]:
     """Extract potential skill tokens from text."""
     import re
+
     # Common delimiters
     tokens = re.split(r"[,;|/\n\t\r]+", text.lower())
     tokens = {t.strip() for t in tokens if t.strip()}
     # Filter out very short tokens and common words
-    stop_words = {"and", "or", "the", "a", "an", "in", "on", "at", "to", "for", "with", "of", "from", "by", "as", "is", "are", "was", "were", "be", "been", "being", "have", "has", "had", "do", "does", "did", "will", "would", "could", "should", "may", "might", "must", "can", "this", "that", "these", "those", "i", "you", "he", "she", "it", "we", "they", "my", "your", "his", "her", "its", "our", "their"}
+    stop_words = {
+        "and",
+        "or",
+        "the",
+        "a",
+        "an",
+        "in",
+        "on",
+        "at",
+        "to",
+        "for",
+        "with",
+        "of",
+        "from",
+        "by",
+        "as",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "being",
+        "have",
+        "has",
+        "had",
+        "do",
+        "does",
+        "did",
+        "will",
+        "would",
+        "could",
+        "should",
+        "may",
+        "might",
+        "must",
+        "can",
+        "this",
+        "that",
+        "these",
+        "those",
+        "i",
+        "you",
+        "he",
+        "she",
+        "it",
+        "we",
+        "they",
+        "my",
+        "your",
+        "his",
+        "her",
+        "its",
+        "our",
+        "their",
+    }
     return {t for t in tokens if len(t) > 2 and t not in stop_words}

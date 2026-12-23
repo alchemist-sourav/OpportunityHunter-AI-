@@ -1,17 +1,19 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 
 from app.core.config import get_settings
-from app.models.opportunity_models import EmploymentType, OpportunityType, VerificationStatus
+from app.models.opportunity_models import (
+    EmploymentType,
+    OpportunityType,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +40,9 @@ class ExtractionResult:
 
 class BaseExtractor(ABC):
     @abstractmethod
-    def extract(self, url: str, markdown: str, metadata: dict[str, Any]) -> ExtractionResult:
+    def extract(
+        self, url: str, markdown: str, metadata: dict[str, Any]
+    ) -> ExtractionResult:
         pass
 
     @abstractmethod
@@ -50,7 +54,9 @@ class DeterministicExtractor(BaseExtractor):
     def name(self) -> str:
         return "deterministic"
 
-    def extract(self, url: str, markdown: str, metadata: dict[str, Any]) -> ExtractionResult:
+    def extract(
+        self, url: str, markdown: str, metadata: dict[str, Any]
+    ) -> ExtractionResult:
         title = self._extract_title(markdown, metadata)
         company_name = self._extract_company(markdown, metadata, url)
         description = self._extract_description(markdown)
@@ -95,7 +101,9 @@ class DeterministicExtractor(BaseExtractor):
                 return line[3:].strip()[:500]
         return None
 
-    def _extract_company(self, markdown: str, metadata: dict[str, Any], url: str) -> str | None:
+    def _extract_company(
+        self, markdown: str, metadata: dict[str, Any], url: str
+    ) -> str | None:
         if metadata.get("ogSiteName"):
             return metadata["ogSiteName"][:255]
         domain = urlparse(url).netloc
@@ -107,11 +115,22 @@ class DeterministicExtractor(BaseExtractor):
             return content[:5000]
         return content if content else None
 
-    def _extract_opportunity_type(self, markdown: str, url: str) -> OpportunityType | None:
+    def _extract_opportunity_type(
+        self, markdown: str, url: str
+    ) -> OpportunityType | None:
         text = (markdown + " " + url).lower()
         if any(kw in text for kw in ["intern", "internship"]):
             return OpportunityType.INTERNSHIP
-        if any(kw in text for kw in ["fresher", "entry level", "entry-level", "new grad", "recent graduate"]):
+        if any(
+            kw in text
+            for kw in [
+                "fresher",
+                "entry level",
+                "entry-level",
+                "new grad",
+                "recent graduate",
+            ]
+        ):
             return OpportunityType.FRESHER_JOB
         if any(kw in text for kw in ["full time", "full-time", "permanent", "salary"]):
             return OpportunityType.FULL_TIME_JOB
@@ -123,33 +142,118 @@ class DeterministicExtractor(BaseExtractor):
 
     def _extract_skills(self, markdown: str) -> list[str]:
         skills_keywords = [
-            "python", "javascript", "typescript", "java", "go", "rust", "c++", "c#", "ruby", "php",
-            "react", "vue", "angular", "svelte", "next.js", "node.js", "django", "flask", "fastapi",
-            "spring", "express", "rails", "laravel",
-            "sql", "postgresql", "mysql", "mongodb", "redis", "elasticsearch", "dynamodb",
-            "aws", "gcp", "azure", "docker", "kubernetes", "terraform", "ansible",
-            "git", "ci/cd", "jenkins", "github actions", "gitlab ci",
-            "machine learning", "ml", "ai", "deep learning", "nlp", "computer vision",
-            "data analysis", "pandas", "numpy", "tableau", "power bi",
-            "rest", "graphql", "grpc", "microservices", "api design",
-            "agile", "scrum", "kanban", "jira", "confluence",
+            "python",
+            "javascript",
+            "typescript",
+            "java",
+            "go",
+            "rust",
+            "c++",
+            "c#",
+            "ruby",
+            "php",
+            "react",
+            "vue",
+            "angular",
+            "svelte",
+            "next.js",
+            "node.js",
+            "django",
+            "flask",
+            "fastapi",
+            "spring",
+            "express",
+            "rails",
+            "laravel",
+            "sql",
+            "postgresql",
+            "mysql",
+            "mongodb",
+            "redis",
+            "elasticsearch",
+            "dynamodb",
+            "aws",
+            "gcp",
+            "azure",
+            "docker",
+            "kubernetes",
+            "terraform",
+            "ansible",
+            "git",
+            "ci/cd",
+            "jenkins",
+            "github actions",
+            "gitlab ci",
+            "machine learning",
+            "ml",
+            "ai",
+            "deep learning",
+            "nlp",
+            "computer vision",
+            "data analysis",
+            "pandas",
+            "numpy",
+            "tableau",
+            "power bi",
+            "rest",
+            "graphql",
+            "grpc",
+            "microservices",
+            "api design",
+            "agile",
+            "scrum",
+            "kanban",
+            "jira",
+            "confluence",
         ]
         text = markdown.lower()
         found = []
         for skill in skills_keywords:
             if skill in text:
-                found.append(skill.title() if " " not in skill else skill.upper() if skill.isupper() else skill)
+                found.append(
+                    skill.title()
+                    if " " not in skill
+                    else skill.upper()
+                    if skill.isupper()
+                    else skill
+                )
         return found[:50]
 
     def _extract_experience_level(self, markdown: str) -> str | None:
         text = markdown.lower()
-        if any(kw in text for kw in ["fresher", "entry level", "entry-level", "0-1", "0 to 1", "new grad", "recent graduate"]):
+        if any(
+            kw in text
+            for kw in [
+                "fresher",
+                "entry level",
+                "entry-level",
+                "0-1",
+                "0 to 1",
+                "new grad",
+                "recent graduate",
+            ]
+        ):
             return "fresher"
-        if any(kw in text for kw in ["student", "university", "college", "degree", "graduat"]):
+        if any(
+            kw in text
+            for kw in ["student", "university", "college", "degree", "graduat"]
+        ):
             return "student"
         if any(kw in text for kw in ["junior", "1-2", "1 to 2", "2-3", "2 to 3"]):
             return "junior"
-        if any(kw in text for kw in ["senior", "lead", "principal", "staff", "5+", "7+", "10+", "expert"]):
+        if any(
+            kw in text
+            for kw in [
+                "senior",
+                "lead",
+                "principal",
+                "staff",
+                "5+",
+                "7+",
+                "10+",
+                "expert",
+            ]
+        ):
             return "experienced"
         return None
 
@@ -166,7 +270,11 @@ class DeterministicExtractor(BaseExtractor):
 
     def _extract_remote_preference(self, markdown: str) -> str | None:
         text = markdown.lower()
-        if "remote only" in text or "fully remote" in text or "work from anywhere" in text:
+        if (
+            "remote only" in text
+            or "fully remote" in text
+            or "work from anywhere" in text
+        ):
             return "remote_only"
         if "hybrid" in text:
             return "hybrid"
@@ -174,7 +282,9 @@ class DeterministicExtractor(BaseExtractor):
             return "onsite_only"
         return None
 
-    def _extract_salary(self, markdown: str) -> tuple[int | None, int | None, str | None]:
+    def _extract_salary(
+        self, markdown: str
+    ) -> tuple[int | None, int | None, str | None]:
         text = markdown
         currency = "USD"
         if "€" in text or "eur" in text.lower():
@@ -211,10 +321,13 @@ class DeterministicExtractor(BaseExtractor):
         return None, None, currency
 
     def _extract_application_url(self, markdown: str, source_url: str) -> str | None:
-        url_pattern = r'https?://[^\s\)\]\}]+'
+        url_pattern = r"https?://[^\s\)\]\}]+"
         urls = re.findall(url_pattern, markdown)
         for url in urls:
-            if any(kw in url.lower() for kw in ["apply", "application", "career", "job", "hiring"]):
+            if any(
+                kw in url.lower()
+                for kw in ["apply", "application", "career", "job", "hiring"]
+            ):
                 return url
         return source_url if source_url else None
 
@@ -227,14 +340,23 @@ class DeterministicExtractor(BaseExtractor):
             match = re.search(pattern, markdown, re.IGNORECASE)
             if match:
                 date_str = match.group(1)
-                for fmt in ("%m/%d/%Y", "%d/%m/%Y", "%m-%d-%Y", "%d-%m-%Y", "%B %d, %Y", "%d %B %Y"):
+                for fmt in (
+                    "%m/%d/%Y",
+                    "%d/%m/%Y",
+                    "%m-%d-%Y",
+                    "%d-%m-%Y",
+                    "%B %d, %Y",
+                    "%d %B %Y",
+                ):
                     try:
-                        return datetime.strptime(date_str, fmt).replace(tzinfo=timezone.utc)
+                        return datetime.strptime(date_str, fmt).replace(tzinfo=UTC)
                     except ValueError:
                         continue
         return None
 
-    def _extract_employment_type(self, markdown: str, url: str) -> EmploymentType | None:
+    def _extract_employment_type(
+        self, markdown: str, url: str
+    ) -> EmploymentType | None:
         text = (markdown + " " + url).lower()
         if any(kw in text for kw in ["full time", "full-time", "permanent"]):
             return EmploymentType.FULL_TIME
@@ -263,17 +385,22 @@ class LLMExtractor(BaseExtractor):
         if self._client is None:
             try:
                 from openai import OpenAI
+
                 settings = get_settings()
                 if settings.openai_api_key:
                     self._client = OpenAI(api_key=settings.openai_api_key)
                     self._model = getattr(settings, "openai_model", "gpt-4o-mini")
             except ImportError:
-                logger.warning("openai package not installed, LLM extraction unavailable")
+                logger.warning(
+                    "openai package not installed, LLM extraction unavailable"
+                )
             except Exception as e:
                 logger.warning("Failed to initialize OpenAI client: %s", e)
         return self._client
 
-    def extract(self, url: str, markdown: str, metadata: dict[str, Any]) -> ExtractionResult:
+    def extract(
+        self, url: str, markdown: str, metadata: dict[str, Any]
+    ) -> ExtractionResult:
         client = self._get_client()
         if not client:
             logger.info("LLM extractor unavailable, falling back to deterministic")
@@ -296,7 +423,9 @@ class LLMExtractor(BaseExtractor):
                 data = json.loads(content)
                 return self._parse_llm_result(data, url)
         except Exception as e:
-            logger.warning("LLM extraction failed: %s, falling back to deterministic", e)
+            logger.warning(
+                "LLM extraction failed: %s, falling back to deterministic", e
+            )
         return DeterministicExtractor().extract(url, markdown, metadata)
 
     def _system_prompt(self) -> str:
@@ -324,8 +453,8 @@ Return only valid JSON."""
 
     def _build_prompt(self, url: str, markdown: str, metadata: dict[str, Any]) -> str:
         return f"""Source URL: {url}
-Page Title: {metadata.get('title', 'N/A')}
-Source Domain: {metadata.get('sourceURL', url)}
+Page Title: {metadata.get("title", "N/A")}
+Source Domain: {metadata.get("sourceURL", url)}
 
 Page Content (truncated):
 {markdown}"""
@@ -373,7 +502,9 @@ class ExtractionService:
         self._llm = LLMExtractor()
         self._use_llm = getattr(get_settings(), "enable_llm_extraction", False)
 
-    def extract(self, url: str, markdown: str, metadata: dict[str, Any]) -> ExtractionResult:
+    def extract(
+        self, url: str, markdown: str, metadata: dict[str, Any]
+    ) -> ExtractionResult:
         if self._use_llm:
             return self._llm.extract(url, markdown, metadata)
         return self._deterministic.extract(url, markdown, metadata)

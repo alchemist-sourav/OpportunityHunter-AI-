@@ -4,7 +4,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass
-from urllib.parse import urlparse, parse_qsl, urlunparse
+from urllib.parse import parse_qsl, urlparse, urlunparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,17 +13,45 @@ from app.models.opportunity_models import Opportunity
 
 logger = logging.getLogger(__name__)
 
-TRACKING_PARAMS = frozenset({
-    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
-    "utm_id", "utm_source_platform", "utm_creative_format", "utm_marketing_tactic",
-    "fbclid", "gclid", "msclkid", "dclid", "ttclid", "li_fat_id",
-    "ref", "referrer", "source", "origin", "campaign",
-    "mc_cid", "mc_eid", "_hsenc", "_hsmi",
-    "igshid", "igsh", "share_id",
-    "affiliate", "aff_id", "partner_id",
-    "pk_campaign", "pk_kwd",
-    "yclid", "wbraid", "gbraid",
-})
+TRACKING_PARAMS = frozenset(
+    {
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_term",
+        "utm_content",
+        "utm_id",
+        "utm_source_platform",
+        "utm_creative_format",
+        "utm_marketing_tactic",
+        "fbclid",
+        "gclid",
+        "msclkid",
+        "dclid",
+        "ttclid",
+        "li_fat_id",
+        "ref",
+        "referrer",
+        "source",
+        "origin",
+        "campaign",
+        "mc_cid",
+        "mc_eid",
+        "_hsenc",
+        "_hsmi",
+        "igshid",
+        "igsh",
+        "share_id",
+        "affiliate",
+        "aff_id",
+        "partner_id",
+        "pk_campaign",
+        "pk_kwd",
+        "yclid",
+        "wbraid",
+        "gbraid",
+    }
+)
 
 
 @dataclass
@@ -48,16 +76,20 @@ def normalize_url(url: str) -> NormalizedUrl:
     domain = parsed.netloc.lower().lstrip("www.")
     path = parsed.path.rstrip("/")
     query_params = dict(parse_qsl(parsed.query, keep_blank_values=True))
-    filtered_params = {k: v for k, v in query_params.items() if k.lower() not in TRACKING_PARAMS}
+    filtered_params = {
+        k: v for k, v in query_params.items() if k.lower() not in TRACKING_PARAMS
+    }
     new_query = "&".join(f"{k}={v}" for k, v in sorted(filtered_params.items()))
-    normalized = urlunparse((
-        parsed.scheme.lower(),
-        domain,
-        path,
-        "",
-        new_query,
-        "",
-    ))
+    normalized = urlunparse(
+        (
+            parsed.scheme.lower(),
+            domain,
+            path,
+            "",
+            new_query,
+            "",
+        )
+    )
     return NormalizedUrl(
         url=normalized,
         domain=domain,
@@ -102,7 +134,9 @@ def generate_opportunity_fingerprint(
 
     url_norm = normalize_url(url).url
 
-    fingerprint = hashlib.sha256(f"{title_norm}|{company_norm}|{url_norm}".encode("utf-8")).hexdigest()[:64]
+    fingerprint = hashlib.sha256(
+        f"{title_norm}|{company_norm}|{url_norm}".encode()
+    ).hexdigest()[:64]
 
     return OpportunityFingerprint(
         fingerprint=fingerprint,
@@ -112,8 +146,12 @@ def generate_opportunity_fingerprint(
     )
 
 
-def find_duplicate_by_fingerprint(session: Session, fingerprint: str) -> Opportunity | None:
-    return session.scalar(select(Opportunity).where(Opportunity.fingerprint == fingerprint))
+def find_duplicate_by_fingerprint(
+    session: Session, fingerprint: str
+) -> Opportunity | None:
+    return session.scalar(
+        select(Opportunity).where(Opportunity.fingerprint == fingerprint)
+    )
 
 
 def find_potential_duplicates(
@@ -132,10 +170,14 @@ def find_potential_duplicates(
         title_words = set((title or "").lower().split())
         company_words = set((company_name or "").lower().split())
         if len(title_words) >= 3 and len(company_words) >= 1:
-            stmt = select(Opportunity).where(
-                Opportunity.title.ilike(f"%{title[:50]}%"),
-                Opportunity.company_name.ilike(f"%{company_name[:50]}%"),
-            ).limit(5)
+            stmt = (
+                select(Opportunity)
+                .where(
+                    Opportunity.title.ilike(f"%{title[:50]}%"),
+                    Opportunity.company_name.ilike(f"%{company_name[:50]}%"),
+                )
+                .limit(5)
+            )
             for opp in session.scalars(stmt):
                 if opp not in candidates:
                     candidates.append(opp)
@@ -184,6 +226,7 @@ class DuplicateDetector:
         raw_content_hash: str,
     ) -> None:
         from app.models.opportunity_models import OpportunitySource
+
         normalized = normalize_url(source_url)
         source = OpportunitySource(
             opportunity_id=opportunity_id,

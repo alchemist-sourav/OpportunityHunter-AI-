@@ -3,7 +3,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.opportunity_models import EmploymentType, OpportunityType, VerificationStatus
+from app.models.opportunity_models import (
+    EmploymentType,
+    OpportunityType,
+    VerificationStatus,
+)
 from app.schemas.enums import ExperienceLevel, RemotePreference
 
 
@@ -137,9 +141,21 @@ class OpportunityListResponse(BaseModel):
     offset: int
 
 
+class PublicOpportunityDetail(OpportunityListItem):
+    description: str | None
+    required_skills: list[str]
+    experience_level: str | None
+    employment_type: EmploymentType | None
+    application_url: str | None
+    application_deadline: datetime | None
+    last_verified_at: datetime | None
+
+
 class OpportunityExtractRequest(BaseModel):
     job_id: str
-    result_indices: list[int] | None = Field(default=None, description="Specific result indices to extract; None means all")
+    result_indices: list[int] | None = Field(
+        default=None, description="Specific result indices to extract; None means all"
+    )
 
 
 class OpportunityExtractResponse(BaseModel):
@@ -150,7 +166,9 @@ class OpportunityExtractResponse(BaseModel):
 
 
 class OpportunityVerifyRequest(BaseModel):
-    opportunity_ids: list[str] | None = Field(default=None, description="Specific opportunity IDs; None means all unverified")
+    opportunity_ids: list[str] | None = Field(
+        default=None, description="Specific opportunity IDs; None means all unverified"
+    )
 
 
 class OpportunityVerifyResponse(BaseModel):

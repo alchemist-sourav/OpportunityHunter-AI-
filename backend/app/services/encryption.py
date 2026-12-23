@@ -4,7 +4,10 @@ import os
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.core.config import get_settings
-from app.core.exceptions import CredentialDecryptionError, EncryptionKeyNotConfiguredError
+from app.core.exceptions import (
+    CredentialDecryptionError,
+    EncryptionKeyNotConfiguredError,
+)
 
 ALGORITHM = "aes-256-gcm"
 KEY_BYTES = 32

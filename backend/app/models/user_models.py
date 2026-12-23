@@ -1,6 +1,14 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -21,7 +29,9 @@ class UserProfile(Base):
     preferred_opportunity_types: Mapped[list] = mapped_column(JSON, default=list)
     preferred_locations: Mapped[list] = mapped_column(JSON, default=list)
     remote_preference: Mapped[str] = mapped_column(String(32))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -46,13 +56,21 @@ class UserApiCredential(Base):
     encrypted_key: Mapped[str] = mapped_column(Text, nullable=False)
     nonce: Mapped[str] = mapped_column(String(64), nullable=False)
     tag: Mapped[str] = mapped_column(String(64), nullable=False)
-    algorithm: Mapped[str] = mapped_column(String(32), nullable=False, default="aes-256-gcm")
+    algorithm: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="aes-256-gcm"
+    )
     key_version: Mapped[int] = mapped_column(default=1)
     associated_data: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_user_credentials_user_provider"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "provider", name="uq_user_credentials_user_provider"
+        ),
+    )

@@ -1,7 +1,6 @@
 from datetime import datetime
-from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 
 class MatchExplanation(BaseModel):
@@ -93,6 +92,8 @@ class RecommendationItem(BaseModel):
     salary_min: int | None
     salary_max: int | None
     salary_currency: str | None
+    application_url: str | None = None
+    source_url: str | None = None
     verification_status: str
     source_domain: str
     match_score: float = Field(ge=0.0, le=100.0)

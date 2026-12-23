@@ -1,7 +1,6 @@
 from fastapi import APIRouter
 
 from app.api.dependencies import CurrentUser
-from app.core.security import AuthUser
 from app.schemas.auth import CurrentUserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])

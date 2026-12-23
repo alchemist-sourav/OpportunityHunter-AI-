@@ -2,14 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlparse
-
-from app.matching.normalizer import normalize_skill
 
 
 @dataclass
 class LocationMatchResult:
     """Result of location and remote preference matching."""
+
     user_locations: list[str]
     opportunity_location: str | None
     user_remote_preference: str | None
@@ -30,7 +28,6 @@ def normalize_location(location: str | None) -> str | None:
         return None
     loc = location.strip().lower()
     # Remove extra whitespace
-    import re
     loc = " ".join(loc.split())
     return loc
 
@@ -69,12 +66,12 @@ def match_location(
 ) -> Any:
     """
     Match user location preferences against opportunity location and remote policy.
-    
+
     Returns:
         LocationMatchResult with match details
     """
     from dataclasses import dataclass
-    
+
     @dataclass
     class LocationMatchResult:
         user_locations: list[str]
@@ -86,18 +83,18 @@ def match_location(
         match_score: float
         match_explanation: str
         location_match_type: str
-    
+
     user_locs = [loc.lower().strip() for loc in user_locations if loc]
     opp_loc = normalize_location(opportunity_location) if opportunity_location else None
-    
+
     # Normalize remote preferences
     user_remote = (user_remote_preference or "no_preference").lower()
     opp_remote = (opportunity_remote_preference or "no_preference").lower()
-    
+
     # Check location match
     is_location_match = False
     location_match_type = "none"
-    
+
     if opp_loc:
         for user_loc in [loc.lower() for loc in user_locations if loc]:
             if user_loc == opp_loc:
@@ -125,22 +122,24 @@ def match_location(
                     "match_explanation": f"Partial location match: {opportunity_location}",
                     "location_match_type": "partial",
                 }
-    
+
     # No exact/partial location match, check remote compatibility
     user_remote_rank = get_remote_preference_rank(user_remote_preference)
     opp_remote_rank = get_remote_preference_rank(opportunity_remote_preference)
-    
+
     # Remote compatibility: user preference should be >= opportunity requirement
     # (e.g., user wants remote_only, job is hybrid -> compatible)
     # User rank >= job rank means user is OK with the job's remote level
     is_remote_compatible = True
     remote_score = 100.0
     remote_explanation = ""
-    
+
     if user_remote_preference == "remote_only" and opp_remote != "remote_only":
         is_remote_compatible = False
         remote_score = 0.0
-        remote_explanation = "User requires remote-only but opportunity is not remote-only"
+        remote_explanation = (
+            "User requires remote-only but opportunity is not remote-only"
+        )
     elif user_remote_preference == "hybrid" and opp_remote == "onsite_only":
         is_remote_compatible = False
         remote_score = 20.0
@@ -154,10 +153,12 @@ def match_location(
         if user_remote_preference == opportunity_remote_preference:
             remote_explanation = f"Remote preference matches: {user_remote_preference}"
         elif user_remote_preference == "no_preference":
-            remote_explanation = f"No remote preference, compatible with {opportunity_remote_preference}"
+            remote_explanation = (
+                f"No remote preference, compatible with {opportunity_remote_preference}"
+            )
         else:
             remote_explanation = f"Remote preference compatible: user wants {user_remote_preference}, job offers {opportunity_remote_preference}"
-    
+
     if not is_remote_compatible:
         return {
             "user_locations": user_locations,
@@ -170,7 +171,7 @@ def match_location(
             "match_explanation": remote_explanation or "Remote preference incompatible",
             "location_match_type": "incompatible",
         }
-    
+
     # If we have a location but no match, and remote is compatible
     if opp_loc:
         return {
@@ -184,7 +185,7 @@ def match_location(
             "match_explanation": f"Location differs ({opportunity_location}) but remote work compatible",
             "location_match_type": "remote",
         }
-    
+
     # No location specified on opportunity, but remote is compatible
     return {
         "user_locations": user_locations,

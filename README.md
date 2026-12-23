@@ -75,7 +75,7 @@ sequenceDiagram
 | Authentication | Supabase Auth; asymmetric JWT verification via JWKS |
 | Discovery | Firecrawl API, user-provided keys |
 | Credential encryption | AES-256-GCM |
-| Tests | Pytest, TypeScript checks, Next.js production build |
+| Tests | TypeScript checks and Next.js production build validation (no automated test suite is shipped; builds/typecheck are the quality gates) |
 | License | Apache-2.0 |
 
 ## Repository structure
@@ -92,7 +92,6 @@ backend/
     matching/        Explainable matching engine
     scrapers/        Firecrawl integration and extraction pipeline
   alembic/           Reviewed database migrations
-  tests/             Backend tests
 frontend/
   app/               Next.js routes
   components/        Auth, workspace, discovery and tracker UI
@@ -146,7 +145,6 @@ Set the backend environment variables described below, then:
 
 ```bash
 alembic upgrade head
-python -m pytest
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -194,6 +192,7 @@ Backend `backend/.env` (never commit this file):
 | `CORS_ORIGINS` | Yes in production | Comma-separated exact frontend origins. |
 | `ENVIRONMENT` | No | Set to `production` in production. |
 | `DEBUG` | No | Must remain `false` in production. |
+| `REDIS_URL` | No | Redis URL for distributed rate limiting. If unset, a per-process in-memory fallback is used. |
 
 Frontend `frontend/.env.local`:
 
@@ -205,7 +204,7 @@ Only Supabase's publishable key belongs in browser-exposed variables. Never put 
 
 ## Security notes
 
-- API requests require a Supabase access token; the API validates signature, issuer, audience, expiry, and role.
+- API requests require a Supabase access token; the API validates signature, issuer, audience, expiry, subject, and role.
 - Asymmetric Supabase signing keys are resolved from `/auth/v1/.well-known/jwks.json`; legacy HS256 is supported only when an explicit legacy secret is configured.
 - Firecrawl keys are encrypted server-side and scoped to the owning user.
 - Never log or return credentials or access tokens.
@@ -214,7 +213,13 @@ Only Supabase's publishable key belongs in browser-exposed variables. Never put 
 
 ## Database migrations
 
-The current migration chain is expected to end at `0004_application_tracker`. Inspect before applying:
+The current migration chain is:
+
+`0001_phase2_users` → `0002_discovery_jobs` → `0003_opportunities` →
+`0004_application_tracker` → `0005_rls_and_roles` →
+`0006_job_claims_and_lifecycle` → `0007_retry_wait_status`
+
+Inspect before applying:
 
 ```bash
 cd backend
@@ -224,11 +229,31 @@ alembic current
 alembic upgrade head
 ```
 
+Migration `0005_rls_and_roles` creates PostgreSQL roles (`rls_admin`, `app_runtime`, `discovery_worker`, `verification_worker`) and enables row-level security on all six application tables. Migration `0006_job_claims_and_lifecycle` adds durable job claiming columns (`attempt_count`, `next_retry_at`, `claimed_by`, `claim_expires_at`, `claim_generation`, `last_error`, `started_at`). Migration `0007_retry_wait_status` adds `retry_wait` to the discovery job status check constraint.
+
 Do not run `alembic revision --autogenerate` as a routine setup step. New migrations must be reviewed and committed with their model changes.
+
+## Background jobs (M3)
+
+Discovery jobs are durable background units coordinated entirely in PostgreSQL — no Celery, RabbitMQ, Kafka, or Redis-based job ownership. The repository does not ship a standalone worker CLI; run the API with:
+
+```bash
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Job lifecycle is managed through the discovery orchestrator (`claim_job`, `execute_job`, `heartbeat`, `release_claim`, `cancel_job`) invoked via the API:
+
+- `POST /api/v1/discovery/search` creates a job (`status='pending'`).
+- `claim_job()` claims a pending job atomically with `SELECT ... FOR UPDATE SKIP LOCKED`, sets a TTL-based lease, and increments `attempt_count`.
+- `execute_job()` runs the Firecrawl extraction and transitions the job to `completed`, `retry_wait` (with `next_retry_at`), `failed`, or `cancelled`.
+- `heartbeat()` refreshes the claim lease while a job runs; expired leases let another process re-claim the job.
+- `GET /api/v1/discovery/{job_id}` returns job state and results to the owning user only.
+
+Job state, claims, and per-user isolation are enforced by the database schema, check constraints, and RLS policies.
 
 ## CI and quality gates
 
-The GitHub Actions workflow runs backend tests and frontend typecheck/build. Before release, also complete the manual smoke test in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). CI green does not replace a real Supabase login, database migration, Firecrawl crawl, or multi-user authorization test.
+The GitHub Actions workflow runs Alembic migration validation, backend linting (ruff), frontend typecheck, and frontend production build. No automated test suite is shipped; CI green does not replace a real Supabase login, database migration, Firecrawl crawl, or multi-user authorization test.
 
 ## Deployment
 

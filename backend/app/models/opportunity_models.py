@@ -1,7 +1,20 @@
 from datetime import datetime
 from enum import Enum as PyEnum
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -37,16 +50,33 @@ class OpportunitySource(Base):
     __tablename__ = "opportunity_sources"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    opportunity_id: Mapped[str] = mapped_column(String(36), ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
-    discovery_job_id: Mapped[str] = mapped_column(String(36), ForeignKey("discovery_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    opportunity_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("opportunities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    discovery_job_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("discovery_jobs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     source_url: Mapped[str] = mapped_column(Text, nullable=False)
     source_domain: Mapped[str] = mapped_column(String(255), nullable=False)
     raw_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    extracted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     __table_args__ = (
-        UniqueConstraint("opportunity_id", "discovery_job_id", "source_url", name="uq_opportunity_source_unique"),
+        UniqueConstraint(
+            "opportunity_id",
+            "discovery_job_id",
+            "source_url",
+            name="uq_opportunity_source_unique",
+        ),
         Index("ix_opportunity_sources_user_opportunity", "user_id", "opportunity_id"),
     )
 
@@ -55,13 +85,23 @@ class Opportunity(Base):
     __tablename__ = "opportunities"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    fingerprint: Mapped[str] = mapped_column(
+        String(64), nullable=False, unique=True, index=True
+    )
 
     title: Mapped[str | None] = mapped_column(String(500), nullable=True)
     company_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    opportunity_type: Mapped[OpportunityType | None] = mapped_column(Enum(OpportunityType, native_enum=False), nullable=True, index=True)
+    opportunity_type: Mapped[OpportunityType | None] = mapped_column(
+        Enum(
+            OpportunityType,
+            native_enum=False,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        nullable=True,
+        index=True,
+    )
     required_skills: Mapped[list] = mapped_column(JSON, default=list)
     experience_level: Mapped[str | None] = mapped_column(String(32), nullable=True)
     location: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -75,21 +115,54 @@ class Opportunity(Base):
     source_url: Mapped[str] = mapped_column(Text, nullable=False)
     source_domain: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
 
-    application_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    employment_type: Mapped[EmploymentType | None] = mapped_column(Enum(EmploymentType, native_enum=False), nullable=True)
+    application_deadline: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    employment_type: Mapped[EmploymentType | None] = mapped_column(
+        Enum(
+            EmploymentType,
+            native_enum=False,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        nullable=True,
+    )
 
-    verification_status: Mapped[VerificationStatus] = mapped_column(Enum(VerificationStatus, native_enum=False), nullable=False, default=VerificationStatus.UNVERIFIED, index=True)
-    last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_status: Mapped[VerificationStatus] = mapped_column(
+        Enum(
+            VerificationStatus,
+            native_enum=False,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
+        nullable=False,
+        default=VerificationStatus.UNVERIFIED,
+        index=True,
+    )
+    last_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     verification_evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     verification_failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, index=True
+    )
 
-    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    extracted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
-    sources: Mapped[list[OpportunitySource]] = relationship("OpportunitySource", backref="opportunity", cascade="all, delete-orphan", lazy="selectin")
+    sources: Mapped[list[OpportunitySource]] = relationship(
+        "OpportunitySource",
+        backref="opportunity",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
 
     __table_args__ = (
         CheckConstraint(
@@ -116,7 +189,9 @@ class Opportunity(Base):
             "salary_currency IS NULL OR length(salary_currency) = 3",
             name="ck_opportunities_salary_currency_len",
         ),
-        Index("ix_opportunities_type_status", "opportunity_type", "verification_status"),
+        Index(
+            "ix_opportunities_type_status", "opportunity_type", "verification_status"
+        ),
         Index("ix_opportunities_domain_type", "source_domain", "opportunity_type"),
         Index("ix_opportunities_created_public", "created_at", "is_public"),
     )

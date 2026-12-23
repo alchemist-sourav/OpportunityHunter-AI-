@@ -4,30 +4,46 @@ import hashlib
 import logging
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any
-from urllib.parse import urlparse
+from datetime import UTC, datetime
 
 import httpx
 
 from app.core.config import get_settings
+from app.database.engine import session_with_user_context
 from app.models.opportunity_models import Opportunity, VerificationStatus
 from app.scrapers.sources import validate_public_url
 
 logger = logging.getLogger(__name__)
 
-CLOSED_KEYWORDS = frozenset({
-    "position filled", "position closed", "no longer accepting", "closed",
-    "hiring complete", "role filled", "job filled", "expired",
-    "application closed", "no longer available", "filled",
-    "this position has been filled", "we have filled",
-    "recruitment closed", "vacancy filled",
-})
+CLOSED_KEYWORDS = frozenset(
+    {
+        "position filled",
+        "position closed",
+        "no longer accepting",
+        "closed",
+        "hiring complete",
+        "role filled",
+        "job filled",
+        "expired",
+        "application closed",
+        "no longer available",
+        "filled",
+        "this position has been filled",
+        "we have filled",
+        "recruitment closed",
+        "vacancy filled",
+    }
+)
 
-EXPIRED_KEYWORDS = frozenset({
-    "deadline passed", "deadline has passed", "expired",
-    "past deadline", "closing date passed",
-})
+EXPIRED_KEYWORDS = frozenset(
+    {
+        "deadline passed",
+        "deadline has passed",
+        "expired",
+        "past deadline",
+        "closing date passed",
+    }
+)
 
 REDIRECT_CHAIN_LIMIT = 5
 VERIFICATION_TIMEOUT = 15.0
@@ -88,7 +104,7 @@ class VerificationService:
                 final_url=None,
                 status_code=None,
                 response_time_ms=0,
-                checked_at=datetime.now(timezone.utc),
+                checked_at=datetime.now(UTC),
             )
 
         client = await self._get_client()
@@ -98,7 +114,12 @@ class VerificationService:
             try:
                 validate_public_url(url)
             except Exception as e:
-                logger.warning("verification_url_blocked type=%s url=%s reason=%s", url_type, url[:120], e)
+                logger.warning(
+                    "verification_url_blocked type=%s url=%s reason=%s",
+                    url_type,
+                    url[:120],
+                    e,
+                )
                 continue
 
             try:
@@ -123,7 +144,9 @@ class VerificationService:
 
             if 200 <= status_code < 300:
                 try:
-                    get_response = await client.get(final_url, timeout=VERIFICATION_TIMEOUT)
+                    get_response = await client.get(
+                        final_url, timeout=VERIFICATION_TIMEOUT
+                    )
                     content = get_response.text.lower()
                     content_hash = hashlib.sha256(get_response.content).hexdigest()[:16]
 
@@ -139,8 +162,10 @@ class VerificationService:
                             redirect_chain=redirect_chain,
                             final_url=final_url,
                             status_code=status_code,
-                            response_time_ms=int((time.monotonic() - start_time) * 1000),
-                            checked_at=datetime.now(timezone.utc),
+                            response_time_ms=int(
+                                (time.monotonic() - start_time) * 1000
+                            ),
+                            checked_at=datetime.now(UTC),
                         )
 
                     if self._check_expired_keywords(content):
@@ -151,19 +176,29 @@ class VerificationService:
                             redirect_chain=redirect_chain,
                             final_url=final_url,
                             status_code=status_code,
-                            response_time_ms=int((time.monotonic() - start_time) * 1000),
-                            checked_at=datetime.now(timezone.utc),
+                            response_time_ms=int(
+                                (time.monotonic() - start_time) * 1000
+                            ),
+                            checked_at=datetime.now(UTC),
                         )
 
-                    evidence_parts.append("Page accessible and no closed/expired indicators found")
+                    evidence_parts.append(
+                        "Page accessible and no closed/expired indicators found"
+                    )
 
                 except httpx.TimeoutException:
-                    evidence_parts.append(f"{url_type}: HTTP {status_code} (HEAD OK, GET timeout)")
+                    evidence_parts.append(
+                        f"{url_type}: HTTP {status_code} (HEAD OK, GET timeout)"
+                    )
                 except httpx.HTTPError:
-                    evidence_parts.append(f"{url_type}: HTTP {status_code} (HEAD OK, GET failed)")
+                    evidence_parts.append(
+                        f"{url_type}: HTTP {status_code} (HEAD OK, GET failed)"
+                    )
 
             elif status_code in (401, 403, 429):
-                evidence_parts.append(f"{url_type}: HTTP {status_code} (access restricted)")
+                evidence_parts.append(
+                    f"{url_type}: HTTP {status_code} (access restricted)"
+                )
                 failure_reason = f"Access restricted ({status_code})"
             elif status_code == 404:
                 evidence_parts.append(f"{url_type}: HTTP 404 (not found)")
@@ -176,7 +211,7 @@ class VerificationService:
                 failure_reason = f"Unexpected status {status_code}"
 
         response_time_ms = int((time.monotonic() - start_time) * 1000)
-        checked_at = datetime.now(timezone.utc)
+        checked_at = datetime.now(UTC)
 
         if status_code and 200 <= status_code < 300:
             if "access restricted" in " ".join(evidence_parts).lower():
@@ -240,7 +275,7 @@ class VerificationOrchestrator:
     async def verify_opportunity(self, opportunity_id: str) -> Opportunity | None:
         service = VerificationService()
         try:
-            with self.session_factory() as session:
+            with session_with_user_context() as session:
                 opportunity = session.get(Opportunity, opportunity_id)
                 if not opportunity:
                     logger.error("opportunity_not_found id=%s", opportunity_id)
@@ -252,22 +287,28 @@ class VerificationOrchestrator:
                 opportunity.last_verified_at = result.checked_at
                 opportunity.verification_evidence = result.evidence
                 opportunity.verification_failure_reason = result.failure_reason
-                opportunity.updated_at = datetime.now(timezone.utc)
+                opportunity.updated_at = datetime.now(UTC)
 
                 session.add(opportunity)
                 session.commit()
                 session.refresh(opportunity)
 
-                logger.info("verification_complete id=%s status=%s", opportunity_id, result.status.value)
+                logger.info(
+                    "verification_complete id=%s status=%s",
+                    opportunity_id,
+                    result.status.value,
+                )
                 return opportunity
         finally:
             await service.close()
 
-    async def batch_verify(self, opportunity_ids: list[str]) -> dict[str, VerificationStatus]:
+    async def batch_verify(
+        self, opportunity_ids: list[str]
+    ) -> dict[str, VerificationStatus]:
         results = {}
         service = VerificationService()
         try:
-            with self.session_factory() as session:
+            with session_with_user_context() as session:
                 for opp_id in opportunity_ids:
                     opportunity = session.get(Opportunity, opp_id)
                     if not opportunity:
@@ -279,7 +320,7 @@ class VerificationOrchestrator:
                     opportunity.last_verified_at = result.checked_at
                     opportunity.verification_evidence = result.evidence
                     opportunity.verification_failure_reason = result.failure_reason
-                    opportunity.updated_at = datetime.now(timezone.utc)
+                    opportunity.updated_at = datetime.now(UTC)
 
                     session.add(opportunity)
                     results[opp_id] = result.status

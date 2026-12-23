@@ -74,7 +74,9 @@ def _decode_token(token: str, issuer: str, audience: str) -> dict[str, object]:
     algorithm = header.get("alg")
     if algorithm in ASYMMETRIC_ALGORITHMS:
         if not settings.supabase_url:
-            raise AuthenticationNotConfiguredError("SUPABASE_URL is required for asymmetric JWT verification.")
+            raise AuthenticationNotConfiguredError(
+                "SUPABASE_URL is required for asymmetric JWT verification."
+            )
         jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
         try:
             signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token)
@@ -86,7 +88,11 @@ def _decode_token(token: str, issuer: str, audience: str) -> dict[str, object]:
                 issuer=issuer,
                 options={"require": list(REQUIRED_CLAIMS)},
             )
-        except (jwt.ExpiredSignatureError, jwt.InvalidIssuerError, jwt.InvalidAudienceError):
+        except (
+            jwt.ExpiredSignatureError,
+            jwt.InvalidIssuerError,
+            jwt.InvalidAudienceError,
+        ):
             raise
         except (PyJWKClientError, jwt.PyJWTError) as exc:
             raise InvalidTokenError() from exc
@@ -106,19 +112,27 @@ def _decode_token(token: str, issuer: str, audience: str) -> dict[str, object]:
                 issuer=issuer,
                 options={"require": list(REQUIRED_CLAIMS)},
             )
-        except (jwt.ExpiredSignatureError, jwt.InvalidIssuerError, jwt.InvalidAudienceError):
+        except (
+            jwt.ExpiredSignatureError,
+            jwt.InvalidIssuerError,
+            jwt.InvalidAudienceError,
+        ):
             raise
         except jwt.PyJWTError as exc:
             raise InvalidTokenError() from exc
 
-    raise InvalidTokenError("Token signing algorithm is not supported by this Supabase configuration.")
+    raise InvalidTokenError(
+        "Token signing algorithm is not supported by this Supabase configuration."
+    )
 
 
 def verify_supabase_token(token: str) -> AuthUser:
     settings = get_settings()
     issuer = resolve_issuer()
     if not issuer:
-        raise AuthenticationNotConfiguredError("SUPABASE_URL or SUPABASE_JWT_ISSUER must be configured.")
+        raise AuthenticationNotConfiguredError(
+            "SUPABASE_URL or SUPABASE_JWT_ISSUER must be configured."
+        )
 
     try:
         payload = _decode_token(token, issuer, resolve_audience())

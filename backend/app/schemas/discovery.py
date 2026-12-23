@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import get_settings
 from app.schemas.enums import ExperienceLevel, OpportunityType, RemotePreference
-from app.scrapers.sources import normalize_domain, is_allowed_domain
+from app.scrapers.sources import is_allowed_domain, normalize_domain
 
 
 class DiscoverySearchRequest(BaseModel):
@@ -48,10 +48,11 @@ class DiscoverySearchRequest(BaseModel):
 
     def model_post_init(self, __context: object) -> None:
         settings = get_settings()
-        if self.max_results > settings.discovery_max_results:
-            self.max_results = settings.discovery_max_results
+        self.max_results = min(self.max_results, settings.discovery_max_results)
         if not self.source_domains:
-            self.source_domains = settings.supported_domain_list[: settings.discovery_max_domains]
+            self.source_domains = settings.supported_domain_list[
+                : settings.discovery_max_domains
+            ]
 
 
 class DiscoveryResultSchema(BaseModel):

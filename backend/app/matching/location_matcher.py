@@ -106,9 +106,6 @@ def match_location(
                 }
 
     # No exact/partial location match, check remote compatibility
-    user_remote_rank = get_remote_preference_rank(user_remote_preference)
-    opp_remote_rank = get_remote_preference_rank(opportunity_remote_preference)
-
     # Remote compatibility: user preference should be >= opportunity requirement
     # (e.g., user wants remote_only, job is hybrid -> compatible)
     # User rank >= job rank means user is OK with the job's remote level

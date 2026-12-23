@@ -472,7 +472,7 @@ Page Content (truncated):
             if not value:
                 return None
             try:
-                return datetime.fromisoformat(value.replace("Z", "+00:00"))
+                return datetime.fromisoformat(value)
             except (TypeError, ValueError):
                 return None
 

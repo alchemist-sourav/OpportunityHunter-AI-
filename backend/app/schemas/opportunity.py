@@ -39,8 +39,11 @@ class OpportunityBase(BaseModel):
     @field_validator("salary_max")
     @classmethod
     def _validate_salary_range(cls, v: int | None, info) -> int | None:
-        if v is not None and info.data.get("salary_min") is not None:
-            if v < info.data["salary_min"]:
+        if (
+            v is not None
+            and info.data.get("salary_min") is not None
+            and v < info.data["salary_min"]
+        ):
                 raise ValueError("salary_max must be >= salary_min")
         return v
 

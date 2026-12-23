@@ -26,7 +26,6 @@ SKILL_ALIASES: dict[str, str] = {
     "sklearn": "scikit-learn",
     "pytorch": "pytorch",
     "tensorflow": "tensorflow",
-    "tf": "tensorflow",
     "keras": "keras",
     # Databases
     "postgres": "postgresql",
@@ -51,7 +50,6 @@ SKILL_ALIASES: dict[str, str] = {
     "gitlab-ci": "gitlab ci",
     "jenkins": "jenkins",
     "terraform": "terraform",
-    "tf": "terraform",
     "ansible": "ansible",
     # ML/AI
     "ml": "machine learning",

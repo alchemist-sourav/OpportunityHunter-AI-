@@ -5,6 +5,7 @@ Revises: 0002_discovery_jobs
 Create Date: 2026-11-19
 """
 import sqlalchemy as sa
+
 from alembic import op
 
 

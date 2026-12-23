@@ -257,7 +257,7 @@ class MatchingService:
                     opp_skills = set(normalize_skills(opp.required_skills or []))
                     if not (opp_skills & skills_filter):
                         continue
-                self.match_user_to_opportunity(user, opp)
+                match = self.match_user_to_opportunity(user, opp)
                 if match.overall_score >= min_score:
                     scored.append(
                         {
@@ -318,7 +318,7 @@ class MatchingService:
 
             count = 0
             for opp in opps:
-                match = self.match_user_to_opportunity(user, opp)
+                self.match_user_to_opportunity(user, opp)
                 # Could persist here if we add a recommendations table
                 count += 1
 

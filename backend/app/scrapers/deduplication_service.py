@@ -202,7 +202,7 @@ def is_similar_opportunity(
         and url
         and normalize_url(existing.source_url).url == normalize_url(url).url
     ):
-            return True
+        return True
 
     return False
 

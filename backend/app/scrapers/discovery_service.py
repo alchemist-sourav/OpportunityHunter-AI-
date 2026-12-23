@@ -24,8 +24,11 @@ from app.scrapers.firecrawl_client import (
     CrawlStatus,
     FirecrawlAuthError,
     FirecrawlClient,
-    FirecrawlError,
+    FirecrawlCrawlFailedError,
+    FirecrawlNetworkError,
     FirecrawlRateLimitError,
+    FirecrawlServerError,
+    FirecrawlTimeoutError,
     client_from_settings,
 )
 from app.services.credential_service import get_firecrawl_credential
@@ -220,6 +223,12 @@ def _execute_job(
                 )
                 if status is None:
                     continue  # timed out; per-domain skip, kept running overall
+                if status.status == "failed":
+                    # Firecrawl's failed terminal state must never be recorded as
+                    # a successful discovery job, even when partial documents exist.
+                    raise FirecrawlCrawlFailedError(
+                        status.error or "Firecrawl reported that the crawl failed."
+                    )
 
                 total_credits += status.credits_used
                 total_pages_seen += status.total
@@ -319,8 +328,8 @@ def _poll_crawl(
             return CrawlStatus(status=CRAWL_CANCELLED)
         try:
             last_status = client.get_crawl_status(crawl_id)
-        except FirecrawlError as exc:
-            logger.warning("discovery_poll_failed code=%s retrying", exc.error_code)
+        except (FirecrawlServerError, FirecrawlNetworkError, FirecrawlTimeoutError) as exc:
+            logger.warning("discovery_poll_transient_failure code=%s retrying", exc.error_code)
             time.sleep(poll_interval)
             continue
         if last_status.is_terminal:

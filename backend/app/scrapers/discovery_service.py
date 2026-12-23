@@ -12,6 +12,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import (
+    CredentialDecryptionError,
+    EncryptionKeyNotConfiguredError,
     DiscoveryCredentialMissingError,
     DiscoveryInvalidUrlError,
     DiscoveryTimeoutError,
@@ -24,7 +26,6 @@ from app.scrapers.firecrawl_client import (
     CrawlStatus,
     FirecrawlAuthError,
     FirecrawlClient,
-    FirecrawlCrawlFailedError,
     FirecrawlNetworkError,
     FirecrawlRateLimitError,
     FirecrawlServerError,
@@ -306,7 +307,8 @@ def build_client_or_fail(
         from app.services.credential_service import decrypt_firecrawl_credential
 
         api_key = decrypt_firecrawl_credential(credential)
-    except Exception:
+    except (CredentialDecryptionError, EncryptionKeyNotConfiguredError):
+        logger.exception("firecrawl_credential_decryption_failed user_id=%s", user_id)
         return None, "Stored Firecrawl credential could not be decrypted."
     if not api_key:
         return None, "Stored Firecrawl credential is empty."

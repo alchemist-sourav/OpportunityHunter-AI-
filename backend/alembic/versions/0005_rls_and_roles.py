@@ -5,6 +5,7 @@ Revises: 0004_application_tracker
 Create Date: 2026-12-06
 """
 from alembic import op
+
 revision = "0005_rls_and_roles"
 down_revision = "0004_application_tracker"
 branch_labels = None
